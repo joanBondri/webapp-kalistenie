@@ -197,6 +197,12 @@ export function render(app, params = {}) {
   const retest = button('Refaire un test', () => app.navigate('session', { start: 'test' }));
   retest.disabled = active;
 
+  // The end-of-rest signal, right now: to check that it is heard and to set the volume.
+  const testSound = () => {
+    const at = Date.now() + 300;
+    app.sound.play({ key: `test:${at}`, cues: [{ at, kind: 'rest-end' }], title: 'Test du son', subtitle: 'Signal de fin de repos' });
+  };
+
   // Most used first: the backup, then the re-test, then the engine settings that are rarely touched.
   screen = h(
     'section',
@@ -226,6 +232,22 @@ export function render(app, params = {}) {
       h('p', { class: 'muted small-text' }, 'Mêmes étapes que le premier test. Tes nouveaux max deviennent la base des cibles.'),
       active ? h('p', { class: 'small-text settings-blocked' }, 'Une séance est en cours : termine-la d’abord.') : null,
       h('div', { class: 'actions' }, retest),
+    ),
+    h(
+      'div',
+      { class: 'settings-group' },
+      h('h2', {}, 'Signal sonore'),
+      h(
+        'p',
+        { class: 'muted small-text' },
+        'La fin d’un repos se signale par trois notes, au volume des médias, même en mode silencieux. Lance le test et règle le volume avec les boutons du téléphone.',
+      ),
+      h(
+        'p',
+        { class: 'muted small-text' },
+        'Téléphone verrouillé ou autre appli ouverte, le repos reste visible sur l’écran verrouillé, comme une lecture audio avec le temps restant, et le signal sonne quand même.',
+      ),
+      h('div', { class: 'actions' }, button('Tester le son', testSound)),
     ),
     ...engineForm(app, save),
     h('div', { class: 'actions' }, button('Rétablir les réglages par défaut', reset)),
