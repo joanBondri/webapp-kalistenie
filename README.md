@@ -11,9 +11,11 @@ Cinq mouvements au poids de corps : tractions, dips, pompes, squats, et un gaina
 - **Séance 0** : un test guidé des cinq max, avec 5 minutes de repos entre deux tests. Les max donnent les cibles de départ.
 - **Séance normale** : un circuit de plusieurs tours. Chaque mouvement se fait à sa cible, et le dernier tour est une série max.
 - **Séance plancher** : un seul tour à la cible, environ 10 minutes. Elle compte comme séance faite et ne change aucune cible.
-- **Chrono de repos** : il démarre tout seul après chaque série et reste juste si le téléphone est verrouillé. À la fin, la série suivante s'affiche d'elle-même, avec un signal sonore et un écran jaune quelques secondes.
+- **Chrono de repos** : il démarre tout seul après chaque série et reste juste si le téléphone est verrouillé. À la fin, la série suivante s'affiche d'elle-même, avec un signal sonore et un écran jaune quelques secondes. « +30 s » rallonge le repos, « Passer » l'écourte.
+- **Signal sonore** : il passe par le son des médias, donc il s'entend en mode silencieux et téléphone verrouillé. Pendant un repos, l'écran verrouillé montre une lecture audio « Repos » avec le temps restant.
 - **Historique** : toutes les séances, et pour chaque mouvement le max actuel comparé au premier test.
-- **Réglages** : les paramètres du calcul des cibles, l'export et l'import.
+- **Réglages** : les paramètres du calcul des cibles, le test du signal sonore, l'export et l'import.
+- **La méthode** : une page qui explique chaque choix de l'appli, ce que la recherche en dit et ce qui reste une simple règle pratique, avec les études en lien.
 
 Après une séance normale, la cible de chaque mouvement suit une seule règle :
 
@@ -22,6 +24,14 @@ Après une séance normale, la cible de chaque mouvement suit une seule règle :
 3. sinon elle ne change pas.
 
 Le pas et la marge se règlent par mouvement dans Réglages. Un changement compte à partir de la séance suivante, sans rien recalculer dans le passé.
+
+## Le son sur iPhone
+
+Le signal de fin de repos et les bips du gainage sont joués par un élément audio, pas par Web Audio : sur iPhone, Web Audio est coupé par le mode silencieux et peut rester muet après un passage en arrière-plan.
+
+Au tap qui lance un repos ou une tenue, l'appli fabrique une piste WAV (du silence, puis les signaux à leurs instants) et la met en lecture. iOS continue de lire une piste déjà lancée quand l'écran se verrouille, alors qu'il refuse d'en démarrer une depuis l'arrière-plan. C'est aussi cette lecture qui fait apparaître le repos sur l'écran verrouillé.
+
+Limites connues : le volume est celui des médias, réglé avec les boutons du téléphone, et une musique en cours est interrompue par la piste. Une web app ne peut pas afficher de compte à rebours dans les notifications, ni programmer une notification sans serveur.
 
 ## Lancer en local
 
@@ -75,7 +85,9 @@ Le fichier `calisthenie-AAAA-MM-JJ.json` contient toutes les séances et tous le
 | `app/js/engine.js` | Moteur de progression : séance à faire, nouvelles cibles, relecture de tout l'historique |
 | `app/js/session.js` | Déroulé d'une séance, étape par étape, enregistré à chaque étape |
 | `app/js/timer.js` | Calcul des durées à partir d'heures de fin, jamais d'un décompte |
-| `app/js/device.js` | Écran allumé pendant la séance, sons |
+| `app/js/device.js` | Écran allumé pendant la séance, lecture de la piste des signaux |
+| `app/js/audio-track.js` | Fabrication de la piste audio : silence et signaux, au format WAV |
+| `app/js/method-content.js` | Texte de la page « La méthode » et liste des études citées |
 | `app/js/backup.js` | Export et import du fichier de sauvegarde |
 | `app/js/labels.js` | Noms des mouvements et textes communs |
 | `app/js/ui.js` | Briques d'interface : boutons, compteur, confirmation |
