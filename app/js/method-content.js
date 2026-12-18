@@ -12,7 +12,7 @@ export const LEVELS = Object.freeze({
 export const METHOD_INTRO = Object.freeze([
   'La méthode tient en trois idées : faire la plupart de tes séries en dessous de ton max, finir par une vraie série max qui mesure où tu en es, et laisser ce résultat décider de la suite.',
   'Elle est construite pour une chose avant tout : que tu continues, même les semaines sans envie. Peu de séries, presque rien à saisir, des cibles que tu tiens.',
-  'Aucune étude n’a testé ce programme tel quel. Il assemble des principes étudiés séparément et quelques règles simples. Chaque partie porte donc une étiquette.',
+  'La règle vient de ta fiche technique, pas d’une étude. Les études ont été cherchées après coup, pour voir ce qui tient et ce qui ne tient pas. Aucune n’a testé ce programme tel quel : chaque partie porte donc une étiquette.',
 ]);
 
 const percent = (fraction) => `${Math.round(fraction * 100)} %`;
