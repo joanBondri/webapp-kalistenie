@@ -226,6 +226,62 @@ p {
   white-space: nowrap;
 }
 
+/* Number stepper: the main input of the app, built for one thumb and cold hands. */
+.stepper {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.stepper-button {
+  flex: 0 0 88px;
+  width: 88px;
+  min-height: 88px;
+  padding: 0;
+  font-size: 44px;
+  line-height: 1;
+}
+
+.stepper-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  border: 3px solid var(--fg);
+  border-radius: var(--radius);
+}
+
+.stepper-value {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 56px;
+  font-weight: 800;
+  text-align: center;
+  color: var(--fg);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius);
+}
+
+.stepper-value:focus-visible {
+  outline: 4px solid #0a5cff;
+  outline-offset: 3px;
+}
+
+.stepper-suffix {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--muted);
+  pointer-events: none;
+}
+
 dialog.confirm {
   width: min(92vw, 440px);
   padding: 20px;
