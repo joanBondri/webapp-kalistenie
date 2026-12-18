@@ -1,12 +1,412 @@
-import { button, h } from '../ui.js';
+// Session screen: shows the current step of the session in progress and moves it forward.
+// One root element is kept for the whole session; each step redraws inside it.
+// Every transition is written to storage before it is shown, so closing the app loses nothing.
 
-export function render(app) {
+import { planSession, planVolumeBlock } from '../engine.js';
+import { WARMUP_STEPS, isTimed } from '../labels.js';
+import * as flow from '../session.js';
+import {
+  REST_BEEP_LATE_MS,
+  dueBeeps,
+  formatSince,
+  nextSetLabel,
+  prefillFor,
+  restEvents,
+  targetPreview,
+  targetStates,
+  volumePlanLines,
+} from '../session-view.js';
+import { createTicker, formatClock, isOver, overtimeSeconds, remainingSeconds } from '../timer.js';
+import { button, confirmDialog, h, stepper } from '../ui.js';
+import { feelingGrid, recapCard, setBrief, setHeader, submitSet } from './session-parts.js';
+import { timedSetView } from './session-hold.js';
+
+// Taps on a view that was drawn less than this long ago are ignored: a double tap never
+// triggers two steps, as the main button sits at the same place from one view to the next.
+const TAP_GUARD_MS = 400;
+const ALERT_COLOR = '#ffd60a';
+
+function newId() {
+  if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
+  return `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function errorScreen(app, title, message) {
   return h(
     'section',
-    { class: 'screen' },
-    h('h1', {}, 'Séance'),
-    h('p', { class: 'muted' }, 'Écran en construction.'),
+    { class: 'screen session' },
+    h('h1', {}, title),
+    h('p', {}, message),
     h('div', { class: 'spacer' }),
-    h('div', { class: 'actions' }, button('Accueil', () => app.navigate('home'))),
+    h('div', { class: 'actions' }, button('Retour à l’accueil', () => app.navigate('home'), 'primary')),
   );
 }
+
+export function render(app, params = {}) {
+  if (!app.doc.active) {
+    if (!params.start) {
+      // navigate() is still inserting this screen: go home once it is done.
+      queueMicrotask(() => app.navigate('home'));
+      return h('section', { class: 'screen' });
+    }
+    let plannedSets;
+    try {
+      plannedSets = planSession(app.state(), app.doc.settings, params.start);
+    } catch {
+      return errorScreen(app, 'Séance impossible', 'Un mouvement n’a pas encore été testé. Commence par la séance 0.');
+    }
+    let next;
+    try {
+      next = flow.startSession(app.doc, { id: newId(), type: params.start, plannedSets, now: new Date() });
+    } catch {
+      return errorScreen(app, 'Séance impossible', 'La séance n’a pas pu démarrer.');
+    }
+    if (!app.commit(next).ok) {
+      return errorScreen(app, 'Enregistrement impossible', 'La séance n’a pas pu être enregistrée sur ce téléphone.');
+    }
+  }
+  return sessionScreen(app);
+}
+
+function sessionScreen(app) {
+  const root = h('section', { class: 'screen session' });
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  const themeColor = themeMeta?.getAttribute('content') ?? null;
+  let drawnAt = 0;
+  let ticker = null;
+  let left = false;
+  let local = { key: null };
+
+  root.addEventListener(
+    'click',
+    (event) => {
+      app.sound.unlock();
+      if (performance.now() - drawnAt < TAP_GUARD_MS) {
+        event.stopPropagation();
+        event.preventDefault();
+      }
+    },
+    true,
+  );
+
+  function stopTicker() {
+    ticker?.stop();
+    ticker = null;
+  }
+
+  // Full-screen colour signal, including the area under the status bar.
+  function setAlert(on) {
+    document.documentElement.classList.toggle('session-alert', on);
+    if (themeMeta && themeColor !== null) themeMeta.setAttribute('content', on ? ALERT_COLOR : themeColor);
+  }
+
+  app.wakeLock.enable();
+  app.onLeave(() => {
+    left = true;
+    stopTicker();
+    setAlert(false);
+    app.wakeLock.disable();
+  });
+
+  let errorLine = null;
+  function showError(message) {
+    if (errorLine) errorLine.textContent = message;
+  }
+
+  // Runs a transition of the session flow, saves it, then shows the new step.
+  function act(transition) {
+    let next;
+    try {
+      next = transition(app.doc, new Date());
+    } catch (error) {
+      showError(`Action impossible : ${error.message}`);
+      return false;
+    }
+    if (!app.commit(next).ok) {
+      showError('Impossible d’enregistrer sur ce téléphone. Réessaie.');
+      return false;
+    }
+    draw();
+    return true;
+  }
+
+  async function abandon() {
+    const session = flow.getCurrent(app.doc)?.session;
+    if (!session) return;
+    const ok = await confirmDialog({
+      title: 'Abandonner la séance ?',
+      message:
+        session.sets.length > 0
+          ? 'Les séries déjà faites sont gardées dans l’historique.'
+          : 'Aucune série faite : la séance sera simplement supprimée.',
+      confirmLabel: 'Abandonner',
+      cancelLabel: 'Continuer la séance',
+      danger: true,
+    });
+    if (!ok || left) return;
+    let next;
+    try {
+      next = flow.abandonSession(app.doc, { now: new Date() });
+    } catch (error) {
+      showError(`Action impossible : ${error.message}`);
+      return;
+    }
+    if (!app.commit(next).ok) {
+      showError('Impossible d’enregistrer sur ce téléphone. Réessaie.');
+      return;
+    }
+    app.navigate('home');
+  }
+
+  function finish(feeling, note) {
+    let next;
+    try {
+      next = flow.finishSession(app.doc, { feeling, note, now: new Date() });
+    } catch (error) {
+      showError(`Action impossible : ${error.message}`);
+      return;
+    }
+    if (!app.commit(next).ok) {
+      showError('Impossible d’enregistrer sur ce téléphone. Réessaie.');
+      return;
+    }
+    app.navigate('home');
+  }
+
+  // Top line of the warmup, set and rest views: where we are, and the way out of the session.
+  function topbar(current, label) {
+    let quit = null;
+    if (current.canFinishEarly) {
+      quit = button('Terminer ici', () => act((doc, now) => flow.finishEarly(doc, { now })), 'small session-quit');
+    } else if (current.session.status === 'in_progress') {
+      quit = button('Abandonner la séance', abandon, 'small session-quit');
+    }
+    return h('div', { class: 'topbar session-top' }, h('p', { class: 'session-position' }, label), quit);
+  }
+
+  function draw({ guard = true } = {}) {
+    if (left) return;
+    stopTicker();
+    setAlert(false);
+    let current;
+    try {
+      current = flow.getCurrent(app.doc);
+    } catch {
+      current = undefined;
+    }
+    if (current === null) {
+      app.navigate('home');
+      return;
+    }
+    const key = current ? `${current.session.id}:${current.index}` : 'broken';
+    const sameStep = local.key === key;
+    if (!sameStep) local = { key };
+    const scroll = sameStep ? window.scrollY : 0;
+    errorLine = h('p', { class: 'status error', role: 'alert' });
+
+    let view;
+    if (!current) {
+      view = { nodes: [h('h1', {}, 'Séance illisible'), h('p', {}, 'La séance en cours n’a pas pu être lue.'), h('div', { class: 'spacer' }), errorLine, h('div', { class: 'actions' }, button('Abandonner la séance', abandon, 'danger'), button('Retour à l’accueil', () => app.navigate('home'), 'primary'))] };
+    } else {
+      const ctx = { app, current, local, errorLine, act, finish, topbar, redraw, redrawSoon };
+      view = VIEWS[current.step.kind](ctx);
+    }
+    root.replaceChildren(...view.nodes);
+    if (guard) drawnAt = performance.now();
+    window.scrollTo(0, scroll);
+    if (view.alert) setAlert(true);
+    if (view.tick) ticker = createTicker(view.tick, { intervalMs: 250 });
+  }
+
+  function redraw() {
+    draw();
+  }
+
+  // Redraw requested from a tick: deferred so the ticker being created is stored first.
+  // { guard: false } keeps taps alive when the buttons do not move (the hold going past its target).
+  function redrawSoon(options) {
+    const key = local.key;
+    queueMicrotask(() => {
+      if (!left && local.key === key) draw(options);
+    });
+  }
+
+  draw();
+  return root;
+}
+
+// --- Views. Each returns { nodes, tick?, alert? } ---
+
+function warmupView(ctx) {
+  const { current, act, topbar, errorLine } = ctx;
+  return {
+    nodes: [
+      topbar(current, ''),
+      h('h1', {}, 'Échauffement'),
+      h('ul', { class: 'session-list' }, WARMUP_STEPS.map((line) => h('li', {}, line))),
+      h('div', { class: 'spacer' }),
+      errorLine,
+      h('div', { class: 'actions' }, button('C’est fait', () => act((doc, now) => flow.completeWarmup(doc, { now })), 'primary')),
+    ],
+  };
+}
+
+function setView(ctx) {
+  const { step } = ctx.current;
+  if (isTimed(step.exercise)) return timedSetView(ctx);
+  const value = prefillFor(step, ctx.app.doc.active.steps, ctx.app.state());
+  const count = stepper({ value, min: 0, max: 999, label: 'Reps faites', suffix: 'reps' });
+  let note = null;
+  if (step.setKind === 'test') {
+    note = h('input', { type: 'text', class: 'session-text', autocomplete: 'off', enterkeyhint: 'done', maxlength: '200' });
+  }
+  return {
+    nodes: [
+      ...setHeader(ctx),
+      ...setBrief(ctx),
+      count.element,
+      note ? h('label', { class: 'session-field' }, h('span', {}, 'Où ça a lâché ? (optionnel)'), note) : null,
+      h('div', { class: 'spacer' }),
+      ctx.errorLine,
+      h('div', { class: 'actions' }, button('Valider', () => submitSet(ctx, count.getValue(), note ? note.value : null), 'primary')),
+    ].filter(Boolean),
+  };
+}
+
+function restView(ctx) {
+  const { current, local, act, topbar, errorLine, redrawSoon } = ctx;
+  const endsAt = current.restEndsAt;
+  local.lastSeen ??= Date.now();
+  const over = isOver(endsAt, Date.now());
+
+  const title = h('p', { class: 'session-rest-word' });
+  const clock = over ? null : h('p', { class: 'session-clock' });
+  const update = (now) => {
+    if (over) {
+      const since = overtimeSeconds(endsAt, now);
+      title.textContent = since > 0 ? `Repos terminé depuis ${formatSince(since)}` : 'Repos terminé';
+    } else {
+      title.textContent = 'Repos';
+      clock.textContent = formatClock(remainingSeconds(endsAt, now));
+    }
+  };
+  update(Date.now());
+
+  const extend = button('+30 s', () => act((doc, now) => flow.extendRest(doc, { seconds: 30, now })), over ? '' : 'session-wide');
+  const actions = over
+    ? [extend, button('Série suivante', () => act((doc, now) => flow.skipRest(doc, { now })), 'primary')]
+    : [button('Passer', () => act((doc, now) => flow.skipRest(doc, { now }))), extend];
+
+  return {
+    alert: over,
+    nodes: [
+      topbar(current, ''),
+      h('div', { class: 'session-rest' }, title, clock, h('p', { class: 'session-next' }, nextSetLabel(current.nextSet))),
+      h('div', { class: 'spacer' }),
+      errorLine,
+      h('div', { class: 'actions' }, actions),
+    ],
+    tick() {
+      const now = Date.now();
+      const beeps = dueBeeps(restEvents(endsAt), local.lastSeen, now, REST_BEEP_LATE_MS);
+      local.lastSeen = now;
+      for (const kind of beeps) ctx.app.sound.beep(kind);
+      if (isOver(endsAt, now) !== over) redrawSoon();
+      else update(now);
+    },
+  };
+}
+
+function testResults(ctx) {
+  return recapCard(ctx, { editable: true, onlyTests: true });
+}
+
+function feelingView(ctx) {
+  const { local, act, errorLine } = ctx;
+  const go = button('Continuer', () => act((doc, now) => flow.setFeeling(doc, { feeling: local.feeling, now })), 'primary');
+  go.disabled = !local.feeling;
+  const grid = feelingGrid(local.feeling ?? null, (value) => {
+    local.feeling = value;
+    go.disabled = false;
+  });
+  return {
+    nodes: [
+      h('h1', {}, 'Tes résultats'),
+      testResults(ctx),
+      h('p', { class: 'small-text muted' }, 'Dernière chance de corriger : le test compte dès que tu continues.'),
+      h('h2', {}, 'Ressenti sur 10'),
+      grid,
+      h('div', { class: 'spacer' }),
+      h('div', { class: 'session-sticky' }, errorLine, h('div', { class: 'actions' }, go)),
+    ],
+  };
+}
+
+function volumeView(ctx) {
+  const { current, act, errorLine } = ctx;
+  const plannedSets = planVolumeBlock(current.session.sets, current.session.engineSnapshot);
+  return {
+    nodes: [
+      h('h1', {}, 'Bloc volume (optionnel)'),
+      h('p', {}, 'Ton test est enregistré. Si tu veux en faire plus : 2 séries par mouvement à la moitié de ton max.'),
+      h('div', { class: 'card session-plan' }, volumePlanLines(plannedSets).map((line) => h('p', {}, line))),
+      h('div', { class: 'spacer' }),
+      errorLine,
+      h(
+        'div',
+        { class: 'actions' },
+        button('Terminer ici', () => act((doc, now) => flow.skipVolume(doc, { now }))),
+        button('Faire le bloc volume', () => act((doc, now) => flow.startVolume(doc, { plannedSets, now })), 'primary'),
+      ),
+    ],
+  };
+}
+
+function summaryView(ctx) {
+  const { app, current, local, errorLine, finish } = ctx;
+  const { session } = current;
+  const isTest = session.type === 'test';
+  if (!('feeling' in local)) local.feeling = isTest ? session.feeling : null;
+  local.note ??= '';
+
+  const grid = feelingGrid(local.feeling, (value) => {
+    local.feeling = value;
+  }, { optional: !isTest });
+  const note = h('textarea', { class: 'session-text', rows: '3', maxlength: '1000' });
+  note.value = local.note;
+  note.addEventListener('input', () => {
+    local.note = note.value;
+  });
+
+  const { before, after } = targetStates(app.doc.sessions, app.doc.settings, app.state(), session);
+  const preview = targetPreview(before, after, session.engineSnapshot.exerciseOrder);
+
+  return {
+    nodes: [
+      h('h1', {}, 'Fin de séance'),
+      recapCard(ctx, { editable: session.status === 'in_progress' }),
+      h('h2', {}, 'Ressenti sur 10'),
+      isTest ? null : h('p', { class: 'small-text muted' }, 'Optionnel.'),
+      grid,
+      h('label', { class: 'session-field' }, h('span', { class: 'session-field-title' }, 'Note (optionnelle)'), note),
+      h('h2', {}, 'Prochaine séance'),
+      h(
+        'div',
+        { class: 'card session-plan' },
+        session.type === 'floor' ? h('p', { class: 'small-text muted' }, 'Séance plancher : les cibles ne changent pas.') : null,
+        preview.map((row) => h('p', {}, row.text)),
+      ),
+      h('div', { class: 'spacer' }),
+      h('div', { class: 'session-sticky' }, errorLine, h('div', { class: 'actions' }, button('Enregistrer', () => finish(local.feeling ?? null, local.note), 'primary'))),
+    ].filter(Boolean),
+  };
+}
+
+const VIEWS = {
+  warmup: warmupView,
+  set: setView,
+  rest: restView,
+  feeling: feelingView,
+  volume: volumeView,
+  summary: summaryView,
+};

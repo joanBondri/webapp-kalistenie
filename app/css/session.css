@@ -1,1 +1,281 @@
 /* Session screens: sets, hold timer, rest, feeling, volume block, summary. */
+
+/* Full-screen signal at the end of a rest or at a hold target. Black on yellow stays readable in daylight. */
+html.session-alert,
+html.session-alert body {
+  background: #ffd60a;
+}
+
+html.session-alert .session-sticky {
+  background: #ffd60a;
+}
+
+.session {
+  gap: 14px;
+}
+
+.session .stepper-value,
+.session-clock,
+.session-huge,
+.session-rest-word,
+.session-target {
+  font-variant-numeric: tabular-nums;
+}
+
+.session-top {
+  min-height: var(--tap);
+  justify-content: space-between;
+}
+
+.session-position {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Discreet way out, kept at the top, far from the main button. */
+.button.small.session-quit {
+  margin-left: auto;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--muted);
+  border-color: var(--muted);
+  border-width: 2px;
+}
+
+.session-name {
+  font-size: 38px;
+}
+
+.session-target {
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.session-lead {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.session-list {
+  margin: 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.session-list.criteria {
+  font-size: 17px;
+  gap: 2px;
+}
+
+.session-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.session-text {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 12px;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--fg);
+  background: var(--bg);
+  border: 3px solid var(--fg);
+  border-radius: var(--radius);
+}
+
+textarea.session-text {
+  resize: vertical;
+}
+
+/* Rest */
+.session-rest {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4vh;
+  text-align: center;
+}
+
+.session-rest-word {
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.session-clock {
+  font-size: clamp(96px, 30vw, 150px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.session-next {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.button.session-wide {
+  min-height: 72px;
+}
+
+/* Timed hold: read from 1 to 2 m away, phone on the ground. */
+.session-hold-name {
+  font-size: 26px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.session-hold-lead {
+  font-size: 28px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.session-huge-wrap {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+}
+
+.session-huge {
+  font-size: clamp(140px, 48vw, 240px);
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  letter-spacing: -0.03em;
+}
+
+.session-huge-unit {
+  font-size: 48px;
+  font-weight: 800;
+}
+
+.button.primary.session-stop {
+  min-height: 34vh;
+  font-size: 64px;
+  font-weight: 900;
+}
+
+/* Feeling, recap, summary */
+.feeling-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.button.feeling-button {
+  min-height: var(--tap);
+  padding: 0;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.button.selected {
+  color: var(--bg);
+  background: var(--fg);
+}
+
+.session-recap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.session-recap h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.recap-line {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.recap-name {
+  flex: 0 0 100px;
+  font-weight: 700;
+}
+
+.recap-row.stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.recap-row.stacked .recap-name {
+  flex-basis: auto;
+}
+
+.recap-values {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.button.small.recap-value {
+  min-width: 56px;
+  padding: 8px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 0 4px;
+}
+
+.recap-editor .stepper-button {
+  flex-basis: 72px;
+  width: 72px;
+  min-height: 72px;
+}
+
+.recap-editor-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.session-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.session-field-title {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+/* Main button of the long views stays within reach while the page scrolls. */
+.session-sticky {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -4px;
+  padding: 10px 4px calc(env(safe-area-inset-bottom) + 4px);
+  background: var(--bg);
+}
+
+.session .status:empty {
+  display: none;
+}
