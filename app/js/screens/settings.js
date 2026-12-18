@@ -112,6 +112,7 @@ function engineForm(app, save) {
       { class: 'settings-group' },
       h('h2', {}, 'Paramètres'),
       h('p', { class: 'muted small-text' }, 'Un changement compte à partir de ta prochaine séance. Les séances passées ne sont pas recalculées.'),
+      button('Pourquoi ces réglages ?', () => app.navigate('method', { from: 'settings' }), 'link'),
     ),
     ...GENERAL_SECTIONS.map((section) =>
       h('div', { class: 'settings-group' }, h('h2', {}, section.title), ...section.fields.map((f) => numberField(f, f.label))),

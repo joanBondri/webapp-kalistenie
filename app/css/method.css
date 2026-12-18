@@ -1,0 +1,130 @@
+/* « La méthode »: a reading page. Plain paragraphs in cards, studies folded away. */
+
+.method p {
+  margin: 0;
+}
+
+.method-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.method-card h2 {
+  margin: 0;
+}
+
+/* How solid a choice is, told by the words and by the frame, never by colour alone. */
+.method-level {
+  align-self: flex-start;
+  padding: 2px 10px;
+  font-size: 15px;
+  font-weight: 800;
+  border: 2px solid var(--fg);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.method-level.established {
+  color: var(--bg);
+  background: var(--fg);
+}
+
+.method-level.practice {
+  border-style: dashed;
+}
+
+.method-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+}
+
+.method-legend li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.method-does {
+  font-weight: 700;
+}
+
+.method-setting {
+  padding: 10px 12px;
+  font-size: 16px;
+  font-weight: 700;
+  background: var(--soft);
+  border-radius: 10px;
+}
+
+.method-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.method-sources summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.method-sources summary span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.method-sources summary::-webkit-details-marker {
+  display: none;
+}
+
+.method-sources summary::after {
+  content: "+";
+  margin-left: auto;
+  font-size: 24px;
+}
+
+.method-sources[open] summary::after {
+  content: "−";
+}
+
+.method-sources ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.method-sources a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 8px 0;
+  font-size: 16px;
+  color: var(--fg);
+  text-decoration: none;
+  border-top: 2px solid var(--soft);
+}
+
+.method-sources a strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.method-sources a span {
+  color: var(--muted);
+}

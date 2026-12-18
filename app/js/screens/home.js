@@ -79,6 +79,7 @@ function testFirstView(app) {
   const hasSessions = app.doc.sessions.length > 0;
   return [
     h('p', {}, 'Commence par tester tes max sur les cinq mouvements. Compte environ 30 minutes.'),
+    button('Comment marche la méthode ?', () => app.navigate('method'), 'link'),
     h('div', { class: 'spacer' }),
     h(
       'div',
@@ -113,6 +114,7 @@ function nextSessionView(app, state) {
       h('h2', {}, 'Prochaine séance'),
       h('p', { class: 'muted small-text' }, sessionShape(settings)),
       table,
+      button('Pourquoi ces cibles ?', () => app.navigate('method'), 'link'),
     ),
     last
       ? h(

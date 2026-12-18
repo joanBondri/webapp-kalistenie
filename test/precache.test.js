@@ -15,10 +15,14 @@ test('the cache version matches the content of app/', () => {
   assert.equal(readServiceWorker().version, computeCacheVersion(), HINT);
 });
 
+// Links the user may tap to read a study. They are link targets: the app itself never loads them.
+const OUTBOUND_LINKS = { 'js/method-content.js': ['https://doi.org/'] };
+
 test('the app shell loads no external resource', () => {
   const external = /(?:https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}/i;
   for (const url of listPrecacheUrls().filter((name) => /\.(html|css|js|webmanifest)$/.test(name))) {
-    const text = readFileSync(join(APP_DIR, url), 'utf8');
+    let text = readFileSync(join(APP_DIR, url), 'utf8');
+    for (const link of OUTBOUND_LINKS[url] ?? []) text = text.replaceAll(link, '');
     assert.equal(external.test(text), false, `${url} references an external URL`);
   }
 });

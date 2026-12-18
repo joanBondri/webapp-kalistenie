@@ -8,10 +8,11 @@ import { initUpdates } from './update.js';
 import * as dataError from './screens/data-error.js';
 import * as history from './screens/history.js';
 import * as home from './screens/home.js';
+import * as method from './screens/method.js';
 import * as session from './screens/session.js';
 import * as settings from './screens/settings.js';
 
-const SCREENS = { home, settings, history, session };
+const SCREENS = { home, settings, history, session, method };
 const root = document.getElementById('app');
 let leaveCallbacks = [];
 
