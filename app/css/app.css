@@ -154,7 +154,7 @@ p {
 
 .button.small {
   width: auto;
-  min-height: 44px;
+  min-height: var(--tap);
   padding: 8px 16px;
   font-size: 18px;
 }

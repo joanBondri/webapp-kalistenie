@@ -150,6 +150,21 @@ test('first test: base is floor(max * startFraction), never below 1', () => {
   assert.equal(needsTest(state), false);
 });
 
+test('the base is the exact floor for every percentage, despite binary floats', () => {
+  // 180 x 0.35 is 62.99999999999999 in floating point: the base must still be 63.
+  const at = (max, startFraction) =>
+    applySession({}, settings({ startFraction }), testSession({ pullup: max })).pullup.currentTarget;
+  assert.equal(at(180, 0.35), 63);
+  assert.equal(at(100, 0.29), 29);
+  assert.equal(at(9, 0.6), 5);
+  for (let percent = 1; percent <= 100; percent += 1) {
+    for (let max = 1; max <= 600; max += 1) {
+      const expected = Math.max(1, Math.floor((max * percent) / 100));
+      assert.equal(at(max, percent / 100), expected, `${percent} % of ${max}`);
+    }
+  }
+});
+
 test('first test records the test set date and a partial test only creates the tested movements', () => {
   const s = session([testSet('dip', 10, '2026-11-02T09:00:00.000Z')], { type: 'test' });
   const state = applySession({}, settings(), s);

@@ -51,9 +51,15 @@ export function planVolumeBlock(testSets, settings) {
   return rounds(2, order, 'work', (id) => targets.get(id));
 }
 
+// Floor of max x fraction. Binary floats make 180 x 0.35 land just under 63: the tiny offset
+// puts such products back on the integer they stand for, and is far too small to move any other.
+function startTarget(max, startFraction) {
+  return Math.max(1, Math.floor(max * startFraction + 1e-9));
+}
+
 function applyTest(previous, set, startFraction) {
   const max = set.reps;
-  const base = Math.max(1, Math.floor(max * startFraction));
+  const base = startTarget(max, startFraction);
   if (!previous) {
     return { exercise: set.exercise, testMax: max, testDate: set.doneAt, firstTestMax: max, currentTarget: base, bestAmrap: null };
   }

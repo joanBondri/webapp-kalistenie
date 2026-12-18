@@ -18,8 +18,9 @@ export function button(label, onclick, variant = '') {
 }
 
 // Big − / value / + control. The value is a numeric text field, so tapping it opens the keypad.
+// The buttons move by `step`; a typed value can be any whole number between min and max.
 // Returns { element, getValue(), setValue(n) }; onChange fires on every user change.
-export function stepper({ value, min = 0, max = 999, label, suffix = '', onChange = () => {} }) {
+export function stepper({ value, min = 0, max = 999, step = 1, label, suffix = '', onChange = () => {} }) {
   const clamp = (n) => Math.min(max, Math.max(min, Math.round(n)));
   let current = clamp(value);
 
@@ -59,9 +60,9 @@ export function stepper({ value, min = 0, max = 999, label, suffix = '', onChang
   const element = h(
     'div',
     { class: 'stepper' },
-    h('button', { type: 'button', class: 'button stepper-button', 'aria-label': 'Moins', onclick: () => change(current - 1) }, '−'),
+    h('button', { type: 'button', class: 'button stepper-button', 'aria-label': 'Moins', onclick: () => change(current - step) }, '−'),
     h('div', { class: 'stepper-field' }, input, suffix ? h('span', { class: 'stepper-suffix' }, suffix) : null),
-    h('button', { type: 'button', class: 'button stepper-button', 'aria-label': 'Plus', onclick: () => change(current + 1) }, '+'),
+    h('button', { type: 'button', class: 'button stepper-button', 'aria-label': 'Plus', onclick: () => change(current + step) }, '+'),
   );
   return {
     element,

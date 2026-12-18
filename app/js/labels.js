@@ -42,6 +42,18 @@ export const SESSION_TYPE_LABELS = Object.freeze({
   floor: 'Séance plancher',
 });
 
+export const SESSION_STATUS_LABELS = Object.freeze({
+  in_progress: 'En cours',
+  done: 'Terminée',
+  abandoned: 'Abandonnée',
+});
+
+export const SET_KIND_LABELS = Object.freeze({
+  test: 'Test',
+  work: 'Série à la cible',
+  amrap: 'Série max',
+});
+
 export const WARMUP_STEPS = Object.freeze([
   'Rotations des épaules, des poignets et des hanches, 1 minute',
   'Suspension à la barre, 20 secondes',
