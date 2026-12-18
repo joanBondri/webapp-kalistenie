@@ -8,7 +8,6 @@ import { planSession } from '../app/js/engine.js';
 import {
   READY_SECONDS,
   amrapTarget,
-  dueBeeps,
   heldSeconds,
   holdEvents,
   holdPhase,
@@ -84,14 +83,8 @@ test('prefillFor: target for work, number to beat for max sets, last max for tes
   assert.equal(prefillFor(set('squat', 'test'), steps, {}), 0, 'never tested');
 });
 
-test('dueBeeps plays a beep once, when its instant is seen, never late', () => {
-  const events = restEvents(new Date(T0).toISOString());
-  assert.deepEqual(dueBeeps(events, T0 - 250, T0 - 10, 2000), []);
-  assert.deepEqual(dueBeeps(events, T0 - 10, T0 + 240, 2000), ['rest-end']);
-  assert.deepEqual(dueBeeps(events, T0 + 240, T0 + 490, 2000), [], 'already played');
-  assert.deepEqual(dueBeeps(events, T0 - 100, T0 + 1900, 2000), ['rest-end'], 'under 2 s old');
-  assert.deepEqual(dueBeeps(events, T0 - 100, T0 + 60_000, 2000), [], 'page was asleep: no late beep');
-  assert.deepEqual(dueBeeps(events, T0 + 5000, T0 + 5250, 2000), [], 'view opened after the end');
+test('restEvents gives the end-of-rest signal at the end time', () => {
+  assert.deepEqual(restEvents(new Date(T0).toISOString()), [{ at: T0, kind: 'rest-end' }]);
 });
 
 test('holdPhase: get-ready countdown, then the hold counted from timestamps', () => {
@@ -125,9 +118,7 @@ test('holdEvents: ticks at 3, 2, 1, go at 0, target only when there is one', () 
     { at: hold + 5000, kind: 'target' },
   ]);
   assert.equal(holdEvents({ readyStartedAt: T0, setKind: 'test', targetSeconds: null }).length, 4);
-  // A tick seen 3 s late (page suspended) is dropped with the hold's tolerance.
-  const events = holdEvents({ readyStartedAt: T0, setKind: 'work', targetSeconds: 5 });
-  assert.deepEqual(dueBeeps(events, hold - 3100, hold + 100, 1000), ['go']);
+  assert.equal(holdEvents({ readyStartedAt: T0, setKind: 'amrap', targetSeconds: 12 }).at(-1).at, hold + 12_000, 'a max set signals the number to beat');
 });
 
 test('recapGroups groups sets by movement and keeps their index', () => {

@@ -3,7 +3,7 @@
 // The chrono lives in memory only; every time is a difference of Date.now() values.
 
 import { exerciseName, formatAmount } from '../labels.js';
-import { HOLD_BEEP_LATE_MS, dueBeeps, heldSeconds, holdEvents, holdPhase, prefillFor } from '../session-view.js';
+import { heldSeconds, holdEvents, holdPhase, prefillFor } from '../session-view.js';
 import { button, h, stepper } from '../ui.js';
 import { setBrief, setHeader, submitSet } from './session-parts.js';
 
@@ -23,13 +23,21 @@ function targetOf(ctx) {
 
 function startChrono(ctx) {
   const now = Date.now();
-  ctx.local.hold = { phase: 'running', readyStartedAt: now, lastSeen: now };
+  ctx.local.hold = { phase: 'running', readyStartedAt: now };
   ctx.redraw();
 }
 
-function toEntry(ctx, value) {
+// byItself: the chrono stopped on its own at the target, whose signal is sounding right now.
+function toEntry(ctx, value, { byItself = false } = {}) {
   const target = targetOf(ctx);
-  ctx.local.hold = { phase: 'entry', value, reached: target !== null && target > 0 && value >= target };
+  ctx.local.hold = { phase: 'entry', value, reached: target !== null && target > 0 && value >= target, byItself };
+}
+
+// Second line of the lock-screen card during a hold.
+function holdSubtitle(step, target) {
+  if (step.setKind === 'work') return `Cible : ${formatAmount(step.exercise, target)}`;
+  if (step.setKind === 'amrap') return `À battre : ${formatAmount(step.exercise, target)}`;
+  return 'Test : tiens le plus longtemps possible';
 }
 
 function startView(ctx) {
@@ -39,7 +47,7 @@ function startView(ctx) {
     step.setKind === 'work'
       ? button(`Valider ${formatAmount(step.exercise, target)} sans chrono`, () => submitSet(ctx, target))
       : button('Saisir à la main', () => {
-          ctx.local.hold = { phase: 'entry', value: prefillFor(step, ctx.app.doc.active.steps, ctx.app.state()), reached: false };
+          ctx.local.hold = { phase: 'entry', value: prefillFor(step, ctx.app.doc.active.steps, ctx.app.state()), reached: false, byItself: false };
           ctx.redraw();
         });
   return {
@@ -61,20 +69,20 @@ function runningView(ctx) {
   const timing = { readyStartedAt: hold.readyStartedAt, setKind: step.setKind, targetSeconds: target };
   const status = holdPhase({ ...timing, now: Date.now() });
   if (status.phase === 'done') {
-    toEntry(ctx, status.seconds);
+    toEntry(ctx, status.seconds, { byItself: true });
     return entryView(ctx);
   }
+  // Ticks, go and target in one track, started by the tap on « Démarrer le chrono ».
+  const sound = { key: `hold:${hold.readyStartedAt}`, cues: holdEvents(timing), title: exerciseName(step.exercise), subtitle: holdSubtitle(step, target) };
 
   const name = h('p', { class: 'session-hold-name' }, exerciseName(step.exercise));
   const digits = h('p', { class: 'session-huge' });
   const tick = () => {
     const now = Date.now();
-    const beeps = dueBeeps(holdEvents(timing), hold.lastSeen, now, HOLD_BEEP_LATE_MS);
-    hold.lastSeen = now;
-    for (const kind of beeps) ctx.app.sound.beep(kind);
+    ctx.app.sound.sync();
     const next = holdPhase({ ...timing, now });
     if (next.phase === 'done') {
-      toEntry(ctx, next.seconds);
+      toEntry(ctx, next.seconds, { byItself: true });
       ctx.redrawSoon();
     } else if (next.phase !== status.phase) {
       ctx.redrawSoon();
@@ -90,6 +98,7 @@ function runningView(ctx) {
   if (status.phase === 'ready') {
     return {
       tick,
+      sound,
       nodes: [
         name,
         h('p', { class: 'session-hold-lead' }, 'Mets-toi en place'),
@@ -113,6 +122,7 @@ function runningView(ctx) {
   else lead = 'Tiens le plus longtemps possible';
   return {
     tick,
+    sound,
     alert: status.targetReached,
     nodes: [
       name,
@@ -132,6 +142,7 @@ function entryView(ctx) {
   const count = stepper({ value: hold.value, min: 0, max: 999, label: 'Secondes tenues', suffix: 's' });
   return {
     alert: hold.reached,
+    keepSound: hold.byItself,
     nodes: [
       ...setHeader(ctx),
       h('p', { class: 'session-target' }, hold.reached ? 'Cible atteinte !' : 'Temps tenu'),

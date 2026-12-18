@@ -6,8 +6,6 @@ import { planSession, planVolumeBlock } from '../engine.js';
 import { WARMUP_STEPS, isTimed } from '../labels.js';
 import * as flow from '../session.js';
 import {
-  REST_BEEP_LATE_MS,
-  dueBeeps,
   nextSetLabel,
   prefillFor,
   restEvents,
@@ -79,6 +77,7 @@ function sessionScreen(app) {
   const themeColor = themeMeta?.getAttribute('content') ?? null;
   let drawnAt = 0;
   let guardMs = TAP_GUARD_MS;
+  let shownKind = null;
   let ticker = null;
   let flashTimer = null;
   let left = false;
@@ -87,7 +86,6 @@ function sessionScreen(app) {
   root.addEventListener(
     'click',
     (event) => {
-      app.sound.unlock();
       if (performance.now() - drawnAt < guardMs) {
         event.stopPropagation();
         event.preventDefault();
@@ -110,13 +108,11 @@ function sessionScreen(app) {
   }
 
   app.wakeLock.enable();
-  // This screen is drawn inside the tap that opened it (start or resume): unlock the sound now,
-  // so a rest that ends before any tap on this screen still gives its signal.
-  app.sound.unlock();
   app.onLeave(() => {
     left = true;
     stopTicker();
     setAlert(false);
+    app.sound.stop();
     app.wakeLock.disable();
   });
 
@@ -250,10 +246,16 @@ function sessionScreen(app) {
     }
     root.replaceChildren(...view.nodes);
     if (restStuck) showError(SAVE_ERROR);
+    // The sound of a view starts here, inside the tap that led to it. A view without sound stops
+    // what was playing, except right after a rest ended by itself: its signal is still sounding.
+    if (view.sound) app.sound.play(view.sound);
+    else if (!view.keepSound && restEndedAt === null) app.sound.stop();
     if (guard) {
       drawnAt = performance.now();
-      guardMs = restEndedAt === null ? TAP_GUARD_MS : AUTO_GUARD_MS;
+      // The long guard is for a set that replaced a rest under the user's eyes.
+      guardMs = restEndedAt !== null && shownKind === 'rest' ? AUTO_GUARD_MS : TAP_GUARD_MS;
     }
+    shownKind = current?.step.kind ?? null;
     window.scrollTo(0, scroll);
     // The end-of-rest colour carries over to the set for a moment, unless the rest ended long ago.
     const flashMs = restEndedAt === null ? 0 : restEndedAt + REST_END_FLASH_MS - Date.now();
@@ -284,7 +286,7 @@ function sessionScreen(app) {
   return root;
 }
 
-// --- Views. Each returns { nodes, tick?, alert? } ---
+// --- Views. Each returns { nodes, tick?, alert?, sound?, keepSound? } ---
 
 function warmupView(ctx) {
   const { current, act, topbar, errorLine } = ctx;
@@ -342,7 +344,6 @@ function restView(ctx) {
     };
   }
 
-  local.lastSeen ??= Date.now();
   const clock = h('p', { class: 'session-clock' });
   const update = (now) => {
     clock.textContent = formatClock(remainingSeconds(endsAt, now));
@@ -350,6 +351,9 @@ function restView(ctx) {
   update(Date.now());
 
   return {
+    // One track for the whole rest, with the end signal at its instant: it also plays with the
+    // phone locked, and the lock screen shows it with the time left.
+    sound: { key: `rest:${endsAt}`, cues: restEvents(endsAt), title: 'Repos', subtitle: nextSetLabel(current.nextSet) },
     nodes: [
       topbar(current, ''),
       h('div', { class: 'session-rest' }, h('p', { class: 'session-rest-word' }, 'Repos'), clock, next),
@@ -364,9 +368,7 @@ function restView(ctx) {
     ],
     tick() {
       const now = Date.now();
-      const beeps = dueBeeps(restEvents(endsAt), local.lastSeen, now, REST_BEEP_LATE_MS);
-      local.lastSeen = now;
-      for (const kind of beeps) ctx.app.sound.beep(kind);
+      ctx.app.sound.sync();
       if (isOver(endsAt, now)) redrawSoon();
       else update(now);
     },

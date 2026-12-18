@@ -1,14 +1,12 @@
-// What the session screens show and when they beep, computed without the DOM or the clock.
+// What the session screens show and which signals they sound, computed without the DOM or the clock.
 // Every function here is pure: the screen passes in the document parts and the current time.
 
 import { applySession, currentMax, rebuildState } from './engine.js';
 import { EXERCISE_IDS } from './schema.js';
 import { exerciseName, exerciseShortName, formatAmount, isTimed } from './labels.js';
 
-// Length of the get-ready countdown before a timed hold, and how late a beep may still sound.
+// Length of the get-ready countdown before a timed hold.
 export const READY_SECONDS = 10;
-export const REST_BEEP_LATE_MS = 2000;
-export const HOLD_BEEP_LATE_MS = 1000;
 
 // --- Where we are ---
 
@@ -51,14 +49,10 @@ export function prefillFor(step, steps, state) {
   return state[step.exercise] ? currentMax(state[step.exercise]) : 0;
 }
 
-// --- Beeps ---
+// --- Sound signals ---
 
-// Beeps whose instant falls after the last time the screen looked (lastSeen) and up to now.
-// A beep whose instant is older than maxLateMs is dropped: the page was asleep and it would mislead.
-export function dueBeeps(events, lastSeen, now, maxLateMs) {
-  return events.filter(({ at }) => at > lastSeen && at <= now && now - at <= maxLateMs).map(({ kind }) => kind);
-}
-
+// The signals of a timed phase, as { at, kind } with `at` in ms since the epoch: what the
+// sound module needs to build the track of that phase.
 export function restEvents(restEndsAt) {
   return [{ at: Date.parse(restEndsAt), kind: 'rest-end' }];
 }
@@ -84,7 +78,7 @@ export function heldSeconds(readyStartedAt, now) {
   return Math.max(0, Math.floor((now - readyStartedAt - READY_SECONDS * 1000) / 1000));
 }
 
-// Every beep of a hold: ticks at 3, 2 and 1, go at 0, and the target when the set has one.
+// Every signal of a hold: ticks at 3, 2 and 1, go at 0, and the target when the set has one.
 export function holdEvents({ readyStartedAt, setKind, targetSeconds }) {
   const holdStart = readyStartedAt + READY_SECONDS * 1000;
   const events = [3, 2, 1].map((n) => ({ at: holdStart - n * 1000, kind: 'tick' }));

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { wavInfo } from '../app/js/audio-track.js';
 import { createSound, createWakeLock } from '../app/js/device.js';
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
@@ -180,238 +181,380 @@ test('a missing or failing wake lock API is swallowed', async () => {
   createWakeLock({ nav: throwing, doc }).enable();
 });
 
-function makeAudio({ state = 'suspended', resumeWorks = true } = {}) {
-  const contexts = [];
-  class FakeAudioContext {
+// --- Sound ---
+
+const NOW = 1_800_000_000_000;
+
+// A page with a media element, blobs and a clock the test moves by hand.
+function makeSoundEnv() {
+  const elements = [];
+  const blobs = new Map();
+  const revoked = [];
+  let counter = 0;
+  let now = NOW;
+
+  class FakeAudio {
     constructor() {
-      this.state = state;
-      this.currentTime = 12;
-      this.destination = {};
-      this.oscillators = [];
-      this.resumeCalls = 0;
-      contexts.push(this);
+      this.listeners = new Map();
+      this.paused = true;
+      this.ended = false;
+      this.seeking = false;
+      this.readyState = 0;
+      this.currentTime = 0;
+      this.src = '';
+      this.calls = [];
+      this.playMode = 'ok';
+      elements.push(this);
     }
-    resume() {
-      this.resumeCalls++;
-      if (!resumeWorks) return Promise.reject(new Error('NotAllowedError'));
-      this.state = 'running';
+    addEventListener(type, fn) {
+      this.listeners.set(type, fn);
+    }
+    play() {
+      this.calls.push('play');
+      if (this.playMode === 'throw') throw new Error('NotSupportedError');
+      if (this.playMode === 'reject') return Promise.reject(new Error('NotAllowedError'));
+      this.paused = false;
+      this.ended = false;
+      this.readyState = 4;
       return Promise.resolve();
     }
-    createOscillator() {
-      const oscillator = {
-        type: 'sine',
-        frequency: { setValueAtTime(value) {
-          oscillator.hz = value;
-        } },
-        connect() {},
-        start(at) {
-          oscillator.startAt = at;
-        },
-        stop(at) {
-          oscillator.stopAt = at;
-        },
-      };
-      this.oscillators.push(oscillator);
-      return oscillator;
+    pause() {
+      this.calls.push('pause');
+      this.paused = true;
     }
-    createGain() {
-      const param = { setValueAtTime() {}, linearRampToValueAtTime() {} };
-      return { gain: param, connect() {} };
+    load() {
+      this.calls.push('load');
+    }
+    removeAttribute(name) {
+      if (name === 'src') this.src = '';
+    }
+    // The track reached its end, as the browser reports it.
+    finish() {
+      this.paused = true;
+      this.ended = true;
+      this.listeners.get('ended')?.();
+    }
+    count(call) {
+      return this.calls.filter((entry) => entry === call).length;
     }
   }
-  return { win: { AudioContext: FakeAudioContext }, contexts };
-}
 
-test('sound never throws without an AudioContext', () => {
-  for (const win of [undefined, {}]) {
-    const sound = createSound({ win, nav: {} });
-    sound.unlock();
-    sound.beep('rest-end');
-    assert.equal(sound.isUnlocked(), false);
-  }
-});
-
-test('unlock creates the context once and resumes it when suspended', async () => {
-  const { win, contexts } = makeAudio();
-  const sound = createSound({ win, nav: {} });
-  sound.unlock();
-  assert.equal(contexts.length, 1);
-  assert.equal(contexts[0].resumeCalls, 1);
-  await flush();
-  assert.equal(sound.isUnlocked(), true);
-  sound.unlock();
-  assert.equal(contexts.length, 1);
-  assert.equal(contexts[0].resumeCalls, 1);
-});
-
-test('unlock falls back to webkitAudioContext', () => {
-  const { win, contexts } = makeAudio({ state: 'running' });
-  createSound({ win: { webkitAudioContext: win.AudioContext }, nav: {} }).unlock();
-  assert.equal(contexts.length, 1);
-});
-
-test('unlock resumes an interrupted context', () => {
-  const { win, contexts } = makeAudio({ state: 'running' });
-  const sound = createSound({ win, nav: {} });
-  sound.unlock();
-  contexts[0].state = 'interrupted';
-  sound.unlock();
-  assert.equal(contexts[0].resumeCalls, 1);
-});
-
-test('unlock sets the playback audio session before creating the context', () => {
-  const { win, contexts } = makeAudio();
-  let typeWhenCreated = null;
-  const nav = { audioSession: { type: 'auto' } };
-  const Base = win.AudioContext;
-  win.AudioContext = class extends Base {
-    constructor() {
-      super();
-      typeWhenCreated = nav.audioSession.type;
-    }
-  };
-  createSound({ win, nav }).unlock();
-  assert.equal(contexts.length, 1);
-  assert.equal(typeWhenCreated, 'playback');
-});
-
-test('unlock works without the audio session API', () => {
-  const { win, contexts } = makeAudio();
-  createSound({ win, nav: {} }).unlock();
-  createSound({ win, nav: undefined }).unlock();
-  const throwing = {
-    get audioSession() {
-      throw new Error('SecurityError');
+  const win = {
+    Audio: FakeAudio,
+    Blob: class {
+      constructor(parts, options) {
+        this.bytes = parts[0];
+        this.type = options?.type;
+      }
+    },
+    URL: {
+      createObjectURL(blob) {
+        counter += 1;
+        const url = `blob:test/${counter}`;
+        blobs.set(url, blob);
+        return url;
+      },
+      revokeObjectURL(url) {
+        revoked.push(url);
+        blobs.delete(url);
+      },
+    },
+    MediaMetadata: class {
+      constructor(init) {
+        Object.assign(this, init);
+      }
     },
   };
-  createSound({ win, nav: throwing }).unlock();
-  assert.equal(contexts.length, 3);
+  const nav = { audioSession: { type: 'auto' }, mediaSession: { metadata: null } };
+  return {
+    win,
+    nav,
+    elements,
+    blobs,
+    revoked,
+    clock: () => now,
+    advance(ms) {
+      now += ms;
+    },
+    // Seconds into the loaded track at which the first signal starts, and the track length.
+    loaded() {
+      const element = elements[0];
+      const blob = blobs.get(element.src);
+      if (!blob) return null;
+      const view = new DataView(blob.bytes.buffer);
+      const { sampleRate, sampleCount, seconds } = wavInfo(blob.bytes);
+      let first = -1;
+      for (let i = 0; i < sampleCount && first < 0; i += 1) if (view.getInt16(44 + i * 2, true) !== 0) first = i;
+      return { type: blob.type, seconds, firstSignalAt: first < 0 ? null : first / sampleRate };
+    },
+  };
+}
+
+const restSpec = (seconds, key = 'rest:1') => ({
+  key,
+  cues: [{ at: NOW + seconds * 1000, kind: 'rest-end' }],
+  title: 'Repos',
+  subtitle: 'Ensuite : Dips, cible 5 reps',
 });
 
-test('beep schedules oscillators on the context clock when running', () => {
-  const { win, contexts } = makeAudio({ state: 'running' });
-  const sound = createSound({ win, nav: {} });
-  sound.beep('rest-end');
-  assert.equal(contexts.length, 0);
-  sound.unlock();
-  const context = contexts[0];
-  sound.beep('rest-end');
-  assert.equal(context.oscillators.length, 3);
-  const [first, , last] = context.oscillators;
-  assert.ok(first.startAt > context.currentTime);
-  assert.ok(last.stopAt - first.startAt <= 1.1);
-  assert.ok(first.hz < last.hz);
-  for (const [kind, count] of [['go', 1], ['tick', 1], ['target', 2]]) {
-    context.oscillators = [];
-    sound.beep(kind);
-    assert.equal(context.oscillators.length, count, kind);
+test('sound never throws when the page has no media element, no blobs or nothing at all', () => {
+  const spec = restSpec(90);
+  for (const env of [{}, { win: {}, nav: {} }, { win: { Audio: class {} }, nav: undefined }, { win: null, nav: null }]) {
+    const sound = createSound(env);
+    sound.play(spec);
+    sound.sync();
+    sound.stop();
   }
 });
 
-test('beep ignores unknown kinds', () => {
-  const { win, contexts } = makeAudio({ state: 'running' });
-  const sound = createSound({ win, nav: {} });
-  sound.unlock();
-  sound.beep('fanfare');
-  sound.beep('toString');
-  assert.equal(contexts[0].oscillators.length, 0);
+test('play loads one track for the whole rest, with the signal at its end, and starts it', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  sound.play(restSpec(90));
+  assert.equal(env.elements.length, 1);
+  const [element] = env.elements;
+  assert.deepEqual(element.calls, ['play']);
+  const track = env.loaded();
+  assert.equal(track.type, 'audio/wav');
+  assert.ok(Math.abs(track.firstSignalAt - 90) < 0.001, `signal at ${track.firstSignalAt} s`);
+  assert.ok(track.seconds > 91 && track.seconds < 91.5, `${track.seconds} s`);
 });
 
-test('beep on a suspended context resumes it, then plays', async () => {
-  const { win, contexts } = makeAudio({ state: 'running' });
-  const sound = createSound({ win, nav: {} });
-  sound.unlock();
-  const context = contexts[0];
-  context.state = 'suspended';
-  sound.beep('go');
-  assert.equal(context.oscillators.length, 0);
-  assert.equal(context.resumeCalls, 1);
-  await flush();
-  assert.equal(context.oscillators.length, 1);
+test('the track starts from now: a rest resumed half way has half the silence', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  env.advance(60_000);
+  sound.play(restSpec(90));
+  assert.ok(Math.abs(env.loaded().firstSignalAt - 30) < 0.001);
 });
 
-test('beep stays silent when resume fails', async () => {
-  const { win, contexts } = makeAudio({ resumeWorks: false });
-  const sound = createSound({ win, nav: {} });
-  sound.unlock();
-  await flush();
-  sound.beep('rest-end');
-  await flush();
-  assert.equal(contexts[0].oscillators.length, 0);
-  assert.equal(sound.isUnlocked(), false);
+test('asking again for the same key neither reloads nor restarts the track', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  sound.play(restSpec(90));
+  const url = env.elements[0].src;
+  env.advance(2000);
+  env.elements[0].currentTime = 2;
+  sound.play(restSpec(90));
+  assert.equal(env.elements[0].src, url);
+  assert.deepEqual(env.elements[0].calls, ['play']);
 });
 
-test('a tap resumes again even when an earlier resume never settles', async () => {
-  const { win, contexts } = makeAudio();
-  const Base = win.AudioContext;
-  win.AudioContext = class extends Base {
-    resume() {
-      this.resumeCalls++;
-      if (this.resumeCalls === 1) return new Promise(() => {});
-      this.state = 'running';
-      return Promise.resolve();
-    }
-  };
-  const sound = createSound({ win, nav: {} });
-  sound.unlock();
-  await flush();
-  assert.equal(sound.isUnlocked(), false);
-  sound.unlock();
-  await flush();
-  assert.equal(contexts[0].resumeCalls, 2);
-  assert.equal(sound.isUnlocked(), true);
+test('a new key replaces the track on the same element and frees the old one', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  sound.play(restSpec(90));
+  const first = env.elements[0].src;
+  env.advance(80_000);
+  sound.play(restSpec(120, 'rest:2'));
+  assert.equal(env.elements.length, 1, 'the element is kept: iOS lifts its tap rule per element');
+  assert.notEqual(env.elements[0].src, first);
+  assert.deepEqual(env.revoked, [first]);
+  assert.ok(Math.abs(env.loaded().firstSignalAt - 40) < 0.001, 'the end moved 30 s later');
+  assert.equal(env.elements[0].count('play'), 2);
 });
 
-test('only the latest beep asked for while suspended is played', async () => {
-  const { win, contexts } = makeAudio({ state: 'running' });
-  const sound = createSound({ win, nav: {} });
-  sound.unlock();
-  const context = contexts[0];
-  context.state = 'suspended';
-  sound.beep('rest-end');
-  sound.beep('target');
-  await flush();
-  assert.equal(context.oscillators.length, 2);
+test('the lock-screen card gets the title and the next set, and loses them on stop', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  sound.play(restSpec(90));
+  const { metadata } = env.nav.mediaSession;
+  assert.equal(metadata.title, 'Repos');
+  assert.equal(metadata.artist, 'Ensuite : Dips, cible 5 reps');
+  assert.equal(metadata.album, 'Calisthénie');
+  assert.ok(metadata.artwork.every((image) => /^icons\/icon-\d+\.png$/.test(image.src)), 'relative paths');
+  sound.stop();
+  assert.equal(env.nav.mediaSession.metadata, null);
 });
 
-test('a beep that could not be played in time is dropped, not played late', async () => {
-  const { win, contexts } = makeAudio({ state: 'running' });
-  const Base = win.AudioContext;
-  let hang = true;
-  win.AudioContext = class extends Base {
-    resume() {
-      this.resumeCalls++;
-      if (hang) return new Promise(() => {});
-      this.state = 'running';
-      return Promise.resolve();
-    }
-  };
-  let time = 1_000_000;
-  const sound = createSound({ win, nav: {}, clock: () => time });
-  sound.unlock();
-  const context = contexts[0];
+test('the audio session is set to playback, the type that ignores the silent switch', () => {
+  const env = makeSoundEnv();
+  createSound(env).play(restSpec(90));
+  assert.equal(env.nav.audioSession.type, 'playback');
+  // A read-only or missing audio session changes nothing else.
+  const frozen = makeSoundEnv();
+  frozen.nav.audioSession = Object.freeze({ type: 'auto' });
+  createSound(frozen).play(restSpec(90));
+  assert.equal(frozen.elements[0].count('play'), 1);
+  const without = makeSoundEnv();
+  delete without.nav.audioSession;
+  createSound(without).play(restSpec(90));
+  assert.equal(without.elements[0].count('play'), 1);
+});
 
-  // The rest ends while the context is interrupted and cannot be resumed without a tap.
-  context.state = 'interrupted';
-  sound.beep('rest-end');
-  await flush();
-  assert.equal(context.oscillators.length, 0);
+test('stop pauses, unloads and frees the track', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  sound.play(restSpec(90));
+  const url = env.elements[0].src;
+  sound.stop();
+  assert.deepEqual(env.elements[0].calls, ['play', 'pause', 'load']);
+  assert.equal(env.elements[0].src, '');
+  assert.deepEqual(env.revoked, [url]);
+  sound.stop();
+  sound.sync();
+  assert.deepEqual(env.elements[0].calls, ['play', 'pause', 'load'], 'nothing more once stopped');
+});
 
-  // The user taps ten seconds later: sound comes back, the stale signal does not.
-  time += 10_000;
-  hang = false;
-  sound.unlock();
-  await flush();
-  assert.equal(sound.isUnlocked(), true);
-  assert.equal(context.oscillators.length, 0);
+test('after a stop the same key can be played again', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  sound.play(restSpec(90));
+  sound.stop();
+  env.advance(10_000);
+  sound.play(restSpec(90));
+  assert.equal(env.elements[0].count('play'), 2);
+  assert.ok(Math.abs(env.loaded().firstSignalAt - 80) < 0.001);
+});
 
-  // A tap within the window still gets its beep.
-  context.state = 'interrupted';
-  hang = true;
-  sound.beep('go');
-  time += 800;
-  hang = false;
-  sound.unlock();
-  await flush();
-  assert.equal(context.oscillators.length, 1);
+test('sync restarts a paused track at the position the clock gives', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  sound.play(restSpec(90));
+  const [element] = env.elements;
+  env.advance(40_000);
+  element.paused = true; // paused from the lock screen, or by a call
+  element.currentTime = 12;
+  sound.sync();
+  assert.equal(element.currentTime, 40);
+  assert.equal(element.count('play'), 2);
+});
+
+test('sync puts a drifting track back in step, and leaves a track in step alone', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  sound.play(restSpec(90));
+  const [element] = env.elements;
+  env.advance(20_000);
+  element.currentTime = 19.9;
+  sound.sync();
+  assert.equal(element.currentTime, 19.9, 'within tolerance');
+  element.currentTime = 19.2; // the audio started late
+  sound.sync();
+  assert.equal(element.currentTime, 20);
+  element.currentTime = 5;
+  element.seeking = true;
+  sound.sync();
+  assert.equal(element.currentTime, 5, 'never while a seek is under way');
+  element.seeking = false;
+  element.readyState = 1;
+  sound.sync();
+  assert.equal(element.currentTime, 5, 'nor before the track can play');
+  assert.equal(element.count('play'), 1);
+});
+
+test('a refused start is tried again, at most once a second', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  sound.play(restSpec(1)); // creates the element
+  sound.stop();
+  const [element] = env.elements;
+  element.calls.length = 0;
+  element.playMode = 'reject';
+  sound.play(restSpec(90, 'rest:2'));
+  assert.equal(element.count('play'), 1);
+  for (let i = 0; i < 3; i += 1) {
+    env.advance(250);
+    sound.sync();
+  }
+  assert.equal(element.count('play'), 1, 'not on every refresh');
+  env.advance(250);
+  element.playMode = 'ok';
+  sound.sync();
+  assert.equal(element.count('play'), 2);
+  assert.equal(element.currentTime, 1);
+  assert.equal(element.paused, false);
+});
+
+test('a play() that throws is swallowed and tried again later', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  sound.play(restSpec(1));
+  sound.stop();
+  const [element] = env.elements;
+  element.playMode = 'throw';
+  sound.play(restSpec(90, 'rest:2'));
+  env.advance(1000);
+  element.playMode = 'ok';
+  sound.sync();
+  assert.equal(element.paused, false);
+});
+
+test('no signal ever comes late: past the end of the track nothing is restarted', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  sound.play(restSpec(90));
+  const [element] = env.elements;
+  element.paused = true; // the app was suspended, the audio with it
+  env.advance(200_000);
+  sound.sync();
+  assert.equal(element.count('play'), 1);
+});
+
+test('a signal whose instant has passed is left out; with none left nothing is loaded', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  const hold = { key: 'hold:1', title: 'Gainage à la barre', cues: [
+    { at: NOW - 5000, kind: 'tick' },
+    { at: NOW - 100, kind: 'go' },
+    { at: NOW + 12_000, kind: 'target' },
+  ] };
+  sound.play(hold);
+  const track = env.loaded();
+  assert.ok(track.firstSignalAt < 0.01, 'the go, 100 ms late, is played at once');
+  assert.ok(track.seconds > 12 && track.seconds < 13);
+
+  const late = makeSoundEnv();
+  const lateSound = createSound(late);
+  lateSound.play({ key: 'hold:2', cues: [{ at: NOW - 2000, kind: 'go' }] });
+  assert.equal(late.elements[0].calls.length, 0);
+  assert.equal(late.loaded(), null);
+});
+
+test('with every signal in the past, what was playing is stopped', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  sound.play(restSpec(90));
+  sound.play({ key: 'hold:1', cues: [{ at: NOW - 2000, kind: 'go' }] });
+  assert.deepEqual(env.elements[0].calls, ['play', 'pause', 'load']);
+});
+
+test('when the track ends it is unloaded, which takes it off the lock screen', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  sound.play(restSpec(90));
+  const [element] = env.elements;
+  const url = element.src;
+  env.advance(91_400);
+  element.finish();
+  assert.equal(element.src, '');
+  assert.deepEqual(env.revoked, [url]);
+  assert.equal(env.nav.mediaSession.metadata, null);
+  // The view may ask again for the finished phase: nothing is left to play.
+  sound.play(restSpec(90));
+  assert.equal(element.count('play'), 1);
+});
+
+test('an end event of the track that was just replaced is ignored', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  sound.play(restSpec(90));
+  sound.play(restSpec(120, 'rest:2'));
+  const [element] = env.elements;
+  const url = element.src;
+  element.listeners.get('ended')(); // late event; element.ended is false for the new track
+  assert.equal(element.src, url);
+  assert.equal(element.paused, false);
+});
+
+test('the specification given to play is not kept by reference', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  const spec = restSpec(90);
+  sound.play(spec);
+  spec.cues[0].at = NOW; // the caller reuses its object
+  spec.key = 'other';
+  sound.stop();
+  sound.play(restSpec(90));
+  assert.ok(Math.abs(env.loaded().firstSignalAt - 90) < 0.001);
 });

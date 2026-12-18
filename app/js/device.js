@@ -1,5 +1,7 @@
-// Device features for a session: keep the screen on, and the end-of-rest sound.
+// Device features for a session: keep the screen on, and the sound signals.
 // Every browser API is optional here: when one is missing or fails, the app carries on without it.
+
+import { renderWav, wavInfo } from './audio-track.js';
 
 // Screen Wake Lock works in home-screen web apps since iOS 18.4 (WebKit bug 254545).
 // The system releases the lock whenever the page is hidden, so it is requested again on return.
@@ -91,121 +93,173 @@ function release(lock) {
   }
 }
 
-// [start offset s, frequency Hz, duration s]. Phone speakers render 1-2 kHz best, so tones stay there.
-const PATTERNS = {
-  'rest-end': [
-    [0, 880, 0.22],
-    [0.32, 1175, 0.22],
-    [0.64, 1568, 0.36],
-  ],
-  go: [[0, 1046, 0.4]],
-  tick: [[0, 880, 0.08]],
-  target: [
-    [0, 1318, 0.12],
-    [0.18, 1318, 0.12],
-  ],
-};
+// --- Sound ---
+//
+// The signals of a rest or of a hold are played by one <audio> element, from a track built on
+// the spot (audio-track.js): silence, with every signal at its instant. Why, on iPhone:
+//  - a media element is not muted by the Ring/Silent switch, whereas Web Audio is (WebKit bug
+//    252746), and Web Audio can stay silent once a home-screen app has been in the background
+//    (WebKit bug 291892);
+//  - a track that is already playing goes on when the phone is locked or another app is opened,
+//    and the system shows it on the lock screen with its remaining time. Starting a sound from
+//    the background is unreliable, so no sound is ever started by a timer: the whole track
+//    starts in the tap that starts the rest or the hold;
+//  - iOS lifts its "tap required" rule for an element once it has loaded a source during a
+//    tap, so the same element is kept for the whole life of the page.
+// Everything is optional: when a piece is missing or fails, the app carries on without sound.
 
-const PEAK_GAIN = 0.5;
-const ATTACK = 0.005;
-const RELEASE = 0.02;
-const START_DELAY = 0.02;
-
-// A beep asked for while the context is not running is played only if the context comes back
-// quickly: an end-of-rest signal that sounds long after the rest ended would be misleading.
-const QUEUE_WINDOW_MS = 1500;
+// A signal whose instant passed longer ago than this is not played at all.
+const LATE_CUE_MS = 250;
+// How far the track may be from the clock before it is put back in step.
+const DRIFT_SECONDS = 0.25;
+// Pause between two attempts to restart a track that the system refuses to play.
+const RETRY_MS = 1000;
+const ARTWORK = [
+  { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+  { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+];
 
 export function createSound({ win = globalThis.window, nav = globalThis.navigator, clock = Date.now } = {}) {
-  let context = null;
-  let queued = null;
+  let element = null;
+  // What should be heard: { key, cues: [{ at, kind }], title, subtitle }, `at` in ms since the epoch.
+  let wanted = null;
+  // What the element holds: { url, startedAt, seconds }.
+  let track = null;
+  let lastAttemptAt = -Infinity;
 
-  // Web Audio follows the silent switch by default (session type "ambient"). WebKit's fix is the
-  // "playback" session type (WebKit bug 237322; navigator.audioSession since Safari 16.4).
-  // Set before the context is created or resumed, and checked again on every tap.
-  // "playback" is exclusive: it would pause music from another app, which this user does not play.
+  // "playback" is the session type of music players: audible with the switch on silent, and
+  // allowed to go on in the background. A media element gets it by default; asking for it
+  // explicitly costs nothing. It pauses music from another app, which this user does not play.
   function applySessionType() {
     try {
       const session = nav?.audioSession;
       if (session && session.type !== 'playback') session.type = 'playback';
     } catch {
-      // Older iOS: the sound obeys the silent switch, the visual signal remains.
+      // Older iOS: the default of a media element already is what we want.
     }
   }
 
-  function playQueued() {
-    if (!queued || context.state !== 'running') return;
-    const { kind, at } = queued;
-    queued = null;
-    if (clock() - at <= QUEUE_WINDOW_MS) play(kind);
+  function getElement() {
+    if (element) return element;
+    if (typeof win?.Audio !== 'function' || typeof win?.Blob !== 'function' || typeof win?.URL?.createObjectURL !== 'function') return null;
+    element = new win.Audio();
+    element.preload = 'auto';
+    // Nothing left to hear: free the track, which also takes it off the lock screen.
+    element.addEventListener('ended', () => {
+      if (element.ended) stop();
+    });
+    return element;
   }
 
-  // After the phone is locked or the app is backgrounded, iOS leaves the context "suspended"
-  // or "interrupted" (non-standard state); resume() from a tap is what brings it back.
-  // A resume() can also stay pending forever (WebKit bugs 281566 and 291892), so every call
-  // starts a new attempt instead of waiting on an earlier one.
-  function resume() {
+  function revoke(url) {
     try {
-      Promise.resolve(context.resume()).then(playQueued, () => {});
+      win.URL.revokeObjectURL(url);
     } catch {
-      // The next tap tries again.
+      // The page keeps a few megabytes until it is closed.
     }
   }
 
-  function unlock() {
+  function attemptPlay(now) {
+    lastAttemptAt = now;
     try {
-      applySessionType();
-      if (!context || context.state === 'closed') {
-        const AudioContextClass = win?.AudioContext ?? win?.webkitAudioContext;
-        if (!AudioContextClass) return;
-        context = new AudioContextClass();
+      const result = element.play();
+      if (typeof result?.catch === 'function') result.catch(() => {});
+    } catch {
+      // sync() tries again.
+    }
+  }
+
+  // Title and subtitle of the lock-screen card.
+  function describe() {
+    try {
+      if (!nav?.mediaSession || typeof win?.MediaMetadata !== 'function') return;
+      nav.mediaSession.metadata = new win.MediaMetadata({ title: wanted.title, artist: wanted.subtitle, album: 'Calisthénie', artwork: ARTWORK });
+    } catch {
+      // The card shows the page title instead.
+    }
+  }
+
+  function unload() {
+    if (!track) return;
+    const { url } = track;
+    track = null;
+    try {
+      element.pause();
+      element.removeAttribute('src');
+      element.load();
+    } catch {
+      // The element keeps a finished or paused track: nothing is heard.
+    }
+    revoke(url);
+    try {
+      if (nav?.mediaSession) nav.mediaSession.metadata = null;
+    } catch {
+      // Nothing to clear.
+    }
+  }
+
+  // Builds the track of `wanted` from now to its last signal, and starts it.
+  function start(now) {
+    const cues = wanted.cues.filter(({ at }) => now - at <= LATE_CUE_MS).map(({ at, kind }) => ({ offsetMs: Math.max(0, at - now), kind }));
+    if (cues.length === 0) {
+      unload();
+      return;
+    }
+    const bytes = renderWav(cues);
+    const url = win.URL.createObjectURL(new win.Blob([bytes], { type: 'audio/wav' }));
+    const previous = track?.url ?? null;
+    element.src = url;
+    track = { url, startedAt: now, seconds: wavInfo(bytes).seconds };
+    if (previous) revoke(previous);
+    describe();
+    attemptPlay(now);
+  }
+
+  // Plays the signals of `spec` at their instants. Call it during a tap. Asking again for what is
+  // already playing (same key) changes nothing, so a view can call it every time it is drawn.
+  function play(spec) {
+    try {
+      if (wanted?.key === spec.key) {
+        sync();
+        return;
       }
-      if (context.state !== 'running') resume();
+      wanted = { key: spec.key, cues: spec.cues.map(({ at, kind }) => ({ at, kind })), title: spec.title ?? '', subtitle: spec.subtitle ?? '' };
+      applySessionType();
+      if (getElement()) start(clock());
     } catch {
       // No sound on this device: the visual signal remains.
     }
   }
 
-  function play(kind) {
-    const pattern = PATTERNS[kind];
+  // Keeps the track in step with the clock, which is the reference: restarts a track that was
+  // paused (a call, the lock-screen button) and corrects a late start. Timed views call it on
+  // every refresh. Past the end of the track there is nothing to do: no signal ever comes late.
+  function sync() {
     try {
-      const base = context.currentTime + START_DELAY;
-      for (const [offset, frequency, duration] of pattern) {
-        tone(context, base + offset, frequency, duration);
+      if (!wanted || !track) return;
+      const now = clock();
+      const position = (now - track.startedAt) / 1000;
+      if (position >= track.seconds) return;
+      if (element.paused) {
+        if (now - lastAttemptAt < RETRY_MS) return;
+        element.currentTime = position;
+        attemptPlay(now);
+      } else if (!element.seeking && element.readyState >= 2 && Math.abs(element.currentTime - position) > DRIFT_SECONDS) {
+        element.currentTime = position;
       }
     } catch {
-      // A failed beep must never break the session screen.
+      // The next refresh tries again.
     }
   }
 
-  function beep(kind) {
-    if (!context || !Object.hasOwn(PATTERNS, kind)) return;
-    if (context.state === 'running') {
-      queued = null;
-      play(kind);
-      return;
+  function stop() {
+    wanted = null;
+    try {
+      unload();
+    } catch {
+      // Nothing is playing.
     }
-    queued = { kind, at: clock() };
-    resume();
   }
 
-  function isUnlocked() {
-    return context !== null && context.state === 'running';
-  }
-
-  return { unlock, beep, isUnlocked };
-}
-
-function tone(context, start, frequency, duration) {
-  const oscillator = context.createOscillator();
-  const gain = context.createGain();
-  oscillator.type = 'square';
-  oscillator.frequency.setValueAtTime(frequency, start);
-  gain.gain.setValueAtTime(0, start);
-  gain.gain.linearRampToValueAtTime(PEAK_GAIN, start + ATTACK);
-  gain.gain.setValueAtTime(PEAK_GAIN, start + duration - RELEASE);
-  gain.gain.linearRampToValueAtTime(0, start + duration);
-  oscillator.connect(gain);
-  gain.connect(context.destination);
-  oscillator.start(start);
-  oscillator.stop(start + duration + 0.01);
+  return { play, sync, stop };
 }
