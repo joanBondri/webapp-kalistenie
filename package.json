@@ -1,0 +1,10 @@
+{
+  "name": "webapp-kalistenie",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.js",
+    "test": "node --test",
+    "cache-version": "node tools/cache-version.js --write"
+  }
+}
