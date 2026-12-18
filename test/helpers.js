@@ -30,8 +30,39 @@ export function makeSession(overrides = {}) {
   };
 }
 
-export function makeDocument(sessions = [makeSession()]) {
-  return { ...createEmptyDocument(), sessions };
+export function makeDocument(sessions = [makeSession()], active = null) {
+  return { ...createEmptyDocument(), sessions, active };
+}
+
+// The settings object as schema version 1 stored it.
+export function makeV1Settings(overrides = {}) {
+  return {
+    startFraction: 0.6,
+    setsPerExercise: 3,
+    raiseMargin: 3,
+    step: 1,
+    restSeconds: 90,
+    testRestSeconds: 300,
+    exerciseOrder: ['pullup', 'dip', 'pushup'],
+    floorSets: 1,
+    ...overrides,
+  };
+}
+
+// A resume state pointing at the given in-progress session, standing on its first set.
+export function makeActive(sessionId = 's1', overrides = {}) {
+  return {
+    sessionId,
+    steps: [
+      { kind: 'set', exercise: 'pullup', setKind: 'work', targetReps: 4 },
+      { kind: 'rest', seconds: 90 },
+      { kind: 'set', exercise: 'dip', setKind: 'amrap', targetReps: null },
+      { kind: 'summary' },
+    ],
+    cursor: 0,
+    restEndsAt: null,
+    ...overrides,
+  };
 }
 
 // Minimal stand-in for localStorage.

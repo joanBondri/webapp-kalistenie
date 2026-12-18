@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { buildExport, exportFileName, parseImport } from '../app/js/backup.js';
-import { createEmptyDocument } from '../app/js/schema.js';
-import { makeDocument, makeSession } from './helpers.js';
+import { SCHEMA_VERSION, createEmptyDocument } from '../app/js/schema.js';
+import { makeActive, makeDocument, makeSession, makeV1Settings } from './helpers.js';
 
 const NOW = new Date('2026-12-21T08:00:00.000Z');
 
@@ -25,7 +25,7 @@ test('export then import gives back the same document', () => {
 
 test('the export carries the schema version and the app marker', () => {
   const exported = JSON.parse(buildExport(createEmptyDocument(), NOW));
-  assert.equal(exported.schemaVersion, 1);
+  assert.equal(exported.schemaVersion, SCHEMA_VERSION);
   assert.equal(exported.app, 'calisthenie');
   assert.equal(exported.exportedAt, '2026-12-21T08:00:00.000Z');
 });
@@ -55,10 +55,35 @@ test('an invalid backup is refused with details', () => {
 });
 
 test('a backup from a newer version is refused with a specific message', () => {
-  const text = JSON.stringify({ ...makeDocument(), schemaVersion: 2 });
+  const text = JSON.stringify({ ...makeDocument(), schemaVersion: SCHEMA_VERSION + 1 });
   const result = parseImport(text);
   assert.equal(result.ok, false);
   assert.match(result.message, /plus récente/);
+});
+
+test('a backup made in the middle of a session keeps the resume state', () => {
+  const doc = makeDocument(
+    [makeSession({ id: 's1', status: 'in_progress', endedAt: null, feeling: null })],
+    makeActive('s1', { cursor: 1, restEndsAt: '2026-12-20T10:06:30.000Z' }),
+  );
+  const result = parseImport(buildExport(doc, NOW));
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.doc, doc);
+});
+
+test('a backup from schema version 1 is migrated on import', () => {
+  const v1 = {
+    app: 'calisthenie',
+    schemaVersion: 1,
+    exportedAt: '2026-12-19T08:00:00.000Z',
+    settings: makeV1Settings(),
+    sessions: [makeSession({ engineSnapshot: makeV1Settings() })],
+  };
+  const result = parseImport(JSON.stringify(v1));
+  assert.equal(result.ok, true);
+  assert.equal(result.doc.schemaVersion, SCHEMA_VERSION);
+  assert.equal(result.summary.sessionCount, 1);
+  assert.deepEqual(result.doc.settings.exerciseOrder, ['pullup', 'dip', 'pushup', 'squat', 'lhang']);
 });
 
 test('the file name uses the local date', () => {

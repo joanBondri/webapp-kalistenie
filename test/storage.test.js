@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createEmptyDocument } from '../app/js/schema.js';
+import { SCHEMA_VERSION, createEmptyDocument } from '../app/js/schema.js';
 import { STORAGE_KEY, createStorage } from '../app/js/storage.js';
-import { makeBackend, makeDocument } from './helpers.js';
+import { makeBackend, makeDocument, makeV1Settings } from './helpers.js';
 
 test('first load returns an empty document and writes nothing', () => {
   const backend = makeBackend();
@@ -51,6 +51,32 @@ test('a document from a newer app version is reported and left in place', () => 
   const result = createStorage(backend).load();
   assert.equal(result.code, 'newer');
   assert.equal(backend.data.get(STORAGE_KEY), raw);
+});
+
+test('a document from an older schema version is migrated and saved back', () => {
+  const v1 = { app: 'calisthenie', schemaVersion: 1, settings: makeV1Settings({ restSeconds: 60 }), sessions: [] };
+  const backend = makeBackend({ [STORAGE_KEY]: JSON.stringify(v1) });
+  const result = createStorage(backend).load();
+  assert.equal(result.ok, true);
+  assert.equal(result.isNew, false);
+  assert.equal(result.doc.schemaVersion, SCHEMA_VERSION);
+  assert.equal(result.doc.settings.restSeconds, 60);
+  assert.deepEqual(JSON.parse(backend.data.get(STORAGE_KEY)), result.doc);
+});
+
+test('a migrated document that cannot be saved back is reported, with the old data left in place', () => {
+  const raw = JSON.stringify({ app: 'calisthenie', schemaVersion: 1, settings: makeV1Settings(), sessions: [] });
+  const backend = {
+    getItem: () => raw,
+    setItem() {
+      throw new Error('QuotaExceededError');
+    },
+    removeItem() {},
+  };
+  const result = createStorage(backend).load();
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'write_failed');
+  assert.equal(result.raw, raw);
 });
 
 test('a failing backend never throws', () => {
