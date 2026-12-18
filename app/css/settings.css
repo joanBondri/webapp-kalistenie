@@ -1,1 +1,134 @@
 /* Settings screen. */
+
+.settings .settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings .settings-group h2 {
+  margin-top: 16px;
+  padding-bottom: 4px;
+  border-bottom: 3px solid var(--fg);
+}
+
+.settings .settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 0;
+}
+
+.settings .settings-label {
+  font-weight: 700;
+}
+
+.settings h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.settings .settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Compact stepper: still a 56 px tap target on each side, with a value well above iOS's 16 px zoom limit. */
+.settings .stepper {
+  gap: 8px;
+  max-width: 300px;
+}
+
+.settings .stepper-button {
+  flex: 0 0 var(--tap);
+  width: var(--tap);
+  min-height: var(--tap);
+  font-size: 32px;
+}
+
+.settings .stepper-value {
+  height: 50px;
+  font-size: 26px;
+}
+
+.settings .stepper-suffix {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+  font-size: 16px;
+}
+
+/* Keep a wide value clear of its suffix. */
+.settings .stepper-field {
+  padding-right: 36px;
+  padding-left: 36px;
+}
+
+.settings .settings-order {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings .settings-order-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border: 3px solid var(--fg);
+  border-radius: var(--radius);
+}
+
+.settings .settings-order-rank {
+  flex: 0 0 auto;
+  min-width: 1.4em;
+  font-weight: 800;
+}
+
+.settings .settings-order-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.settings .settings-move {
+  flex: 0 0 var(--tap);
+  width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  font-size: 26px;
+}
+
+.settings .settings-blocked {
+  font-weight: 700;
+}
+
+.settings .settings-toast {
+  position: fixed;
+  left: 50%;
+  top: calc(env(safe-area-inset-top) + 12px);
+  z-index: 10;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 40px);
+  padding: 12px 20px;
+  color: var(--bg);
+  background: var(--fg);
+  border-radius: var(--radius);
+  pointer-events: none;
+}
+
+.settings .settings-toast.ok {
+  color: var(--bg);
+  background: var(--ok);
+}
+
+.settings .settings-toast.error {
+  color: var(--bg);
+  background: var(--danger);
+}
