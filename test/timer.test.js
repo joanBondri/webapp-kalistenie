@@ -6,7 +6,6 @@ import {
   elapsedSeconds,
   formatClock,
   isOver,
-  overtimeSeconds,
   remainingSeconds,
 } from '../app/js/timer.js';
 
@@ -51,14 +50,6 @@ test('remainingSeconds accepts ISO strings, milliseconds and Dates', () => {
   assert.equal(remainingSeconds(iso, new Date(START).toISOString()), 90);
   assert.equal(remainingSeconds(new Date(END), new Date(START)), 90);
   assert.equal(remainingSeconds(iso, START + 30_000), 60);
-});
-
-test('overtimeSeconds rounds down and is 0 before the end', () => {
-  assert.equal(overtimeSeconds(END, START), 0);
-  assert.equal(overtimeSeconds(END, END), 0);
-  assert.equal(overtimeSeconds(END, END + 999), 0);
-  assert.equal(overtimeSeconds(END, END + 1000), 1);
-  assert.equal(overtimeSeconds(new Date(END).toISOString(), new Date(END + 61_500)), 61);
 });
 
 test('isOver is true from the end time on', () => {

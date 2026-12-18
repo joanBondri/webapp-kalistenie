@@ -11,7 +11,7 @@ Cinq mouvements au poids de corps : tractions, dips, pompes, squats, et un gaina
 - **Séance 0** : un test guidé des cinq max, avec 5 minutes de repos entre deux tests. Les max donnent les cibles de départ.
 - **Séance normale** : un circuit de plusieurs tours. Chaque mouvement se fait à sa cible, et le dernier tour est une série max.
 - **Séance plancher** : un seul tour à la cible, environ 10 minutes. Elle compte comme séance faite et ne change aucune cible.
-- **Chrono de repos** : il démarre tout seul après chaque série, sonne à la fin même en mode silencieux, et reste juste si le téléphone est verrouillé.
+- **Chrono de repos** : il démarre tout seul après chaque série et reste juste si le téléphone est verrouillé. À la fin, la série suivante s'affiche d'elle-même, avec un signal sonore et un écran jaune quelques secondes.
 - **Historique** : toutes les séances, et pour chaque mouvement le max actuel comparé au premier test.
 - **Réglages** : les paramètres du calcul des cibles, l'export et l'import.
 

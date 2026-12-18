@@ -14,11 +14,6 @@ export function remainingSeconds(endsAt, now = Date.now()) {
   return ms > 0 ? Math.ceil(ms / 1000) : 0;
 }
 
-export function overtimeSeconds(endsAt, now = Date.now()) {
-  const ms = toMs(now) - toMs(endsAt);
-  return ms > 0 ? Math.floor(ms / 1000) : 0;
-}
-
 export function isOver(endsAt, now = Date.now()) {
   return toMs(now) >= toMs(endsAt);
 }

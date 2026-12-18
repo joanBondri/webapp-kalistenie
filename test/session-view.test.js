@@ -9,7 +9,6 @@ import {
   READY_SECONDS,
   amrapTarget,
   dueBeeps,
-  formatSince,
   heldSeconds,
   holdEvents,
   holdPhase,
@@ -83,14 +82,6 @@ test('prefillFor: target for work, number to beat for max sets, last max for tes
   assert.equal(prefillFor(set('pullup', 'test'), steps, state), 10, 'best of test and max sets');
   assert.equal(prefillFor(set('dip', 'test'), steps, state), 10);
   assert.equal(prefillFor(set('squat', 'test'), steps, {}), 0, 'never tested');
-});
-
-test('formatSince switches to minutes when it gets long', () => {
-  assert.equal(formatSince(0), '0 s');
-  assert.equal(formatSince(59), '59 s');
-  assert.equal(formatSince(65), '1 min 05 s');
-  assert.equal(formatSince(599), '9 min 59 s');
-  assert.equal(formatSince(725), '12 min');
 });
 
 test('dueBeeps plays a beep once, when its instant is seen, never late', () => {

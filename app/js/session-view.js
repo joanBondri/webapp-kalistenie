@@ -51,16 +51,6 @@ export function prefillFor(step, steps, state) {
   return state[step.exercise] ? currentMax(state[step.exercise]) : 0;
 }
 
-// --- Rest countdown ---
-
-// "45 s", then "1 min 05 s" and, past ten minutes, whole minutes.
-export function formatSince(seconds) {
-  if (seconds < 60) return `${seconds} s`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes >= 10) return `${minutes} min`;
-  return `${minutes} min ${String(seconds % 60).padStart(2, '0')} s`;
-}
-
 // --- Beeps ---
 
 // Beeps whose instant falls after the last time the screen looked (lastSeen) and up to now.

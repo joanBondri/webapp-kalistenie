@@ -8,7 +8,6 @@ import * as flow from '../session.js';
 import {
   REST_BEEP_LATE_MS,
   dueBeeps,
-  formatSince,
   nextSetLabel,
   prefillFor,
   restEvents,
@@ -16,7 +15,7 @@ import {
   targetStates,
   volumePlanLines,
 } from '../session-view.js';
-import { createTicker, formatClock, isOver, overtimeSeconds, remainingSeconds } from '../timer.js';
+import { createTicker, formatClock, isOver, remainingSeconds } from '../timer.js';
 import { button, confirmDialog, h, stepper } from '../ui.js';
 import { feelingGrid, recapCard, setBrief, setHeader, submitSet } from './session-parts.js';
 import { timedSetView } from './session-hold.js';
@@ -24,7 +23,13 @@ import { timedSetView } from './session-hold.js';
 // Taps on a view that was drawn less than this long ago are ignored: a double tap never
 // triggers two steps, as the main button sits at the same place from one view to the next.
 const TAP_GUARD_MS = 400;
+// Longer when the screen moved on by itself at the end of a rest: a tap aimed at « +30 s »
+// a moment earlier must not validate the set that took its place.
+const AUTO_GUARD_MS = 1200;
+// How long the end-of-rest colour stays on the set that follows.
+const REST_END_FLASH_MS = 3000;
 const ALERT_COLOR = '#ffd60a';
+const SAVE_ERROR = 'Impossible d’enregistrer sur ce téléphone. Réessaie.';
 
 function newId() {
   if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
@@ -73,7 +78,9 @@ function sessionScreen(app) {
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   const themeColor = themeMeta?.getAttribute('content') ?? null;
   let drawnAt = 0;
+  let guardMs = TAP_GUARD_MS;
   let ticker = null;
+  let flashTimer = null;
   let left = false;
   let local = { key: null };
 
@@ -81,7 +88,7 @@ function sessionScreen(app) {
     'click',
     (event) => {
       app.sound.unlock();
-      if (performance.now() - drawnAt < TAP_GUARD_MS) {
+      if (performance.now() - drawnAt < guardMs) {
         event.stopPropagation();
         event.preventDefault();
       }
@@ -92,6 +99,8 @@ function sessionScreen(app) {
   function stopTicker() {
     ticker?.stop();
     ticker = null;
+    clearTimeout(flashTimer);
+    flashTimer = null;
   }
 
   // Full-screen colour signal, including the area under the status bar.
@@ -126,11 +135,32 @@ function sessionScreen(app) {
       return false;
     }
     if (!app.commit(next).ok) {
-      showError('Impossible d’enregistrer sur ce téléphone. Réessaie.');
+      showError(SAVE_ERROR);
       return false;
     }
     draw();
     return true;
+  }
+
+  function readCurrent() {
+    try {
+      return flow.getCurrent(app.doc);
+    } catch {
+      return undefined;
+    }
+  }
+
+  // A rest that is over is never shown: the next set comes up by itself, whether the countdown
+  // just reached zero or the app is reopened long after. Returns the instant the rest ended,
+  // or null when there was nothing to move or the move could not be saved.
+  function leaveFinishedRest(current) {
+    if (current?.step.kind !== 'rest' || !isOver(current.restEndsAt, Date.now())) return null;
+    try {
+      if (app.commit(flow.skipRest(app.doc, { now: new Date() })).ok) return Date.parse(current.restEndsAt);
+    } catch {
+      // Falls through: the rest stays on screen with a button.
+    }
+    return null;
   }
 
   async function abandon() {
@@ -155,7 +185,7 @@ function sessionScreen(app) {
       return;
     }
     if (!app.commit(next).ok) {
-      showError('Impossible d’enregistrer sur ce téléphone. Réessaie.');
+      showError(SAVE_ERROR);
       return;
     }
     app.navigate('home');
@@ -170,7 +200,7 @@ function sessionScreen(app) {
       return;
     }
     if (!app.commit(next).ok) {
-      showError('Impossible d’enregistrer sur ce téléphone. Réessaie.');
+      showError(SAVE_ERROR);
       return;
     }
     app.navigate('home');
@@ -191,19 +221,23 @@ function sessionScreen(app) {
     if (left) return;
     stopTicker();
     setAlert(false);
-    let current;
-    try {
-      current = flow.getCurrent(app.doc);
-    } catch {
-      current = undefined;
+    const keyOf = (value) => (value ? `${value.session.id}:${value.index}` : 'broken');
+    let current = readCurrent();
+    let restEndedAt = null;
+    let restStuck = false;
+    if (current?.step.kind === 'rest' && isOver(current.restEndsAt, Date.now()) && !(local.key === keyOf(current) && local.restStuck)) {
+      restEndedAt = leaveFinishedRest(current);
+      if (restEndedAt === null) restStuck = true;
+      else current = readCurrent();
     }
     if (current === null) {
       app.navigate('home');
       return;
     }
-    const key = current ? `${current.session.id}:${current.index}` : 'broken';
+    const key = keyOf(current);
     const sameStep = local.key === key;
     if (!sameStep) local = { key };
+    if (restStuck) local.restStuck = true;
     const scroll = sameStep ? window.scrollY : 0;
     errorLine = h('p', { class: 'status error', role: 'alert' });
 
@@ -215,9 +249,21 @@ function sessionScreen(app) {
       view = VIEWS[current.step.kind](ctx);
     }
     root.replaceChildren(...view.nodes);
-    if (guard) drawnAt = performance.now();
+    if (restStuck) showError(SAVE_ERROR);
+    if (guard) {
+      drawnAt = performance.now();
+      guardMs = restEndedAt === null ? TAP_GUARD_MS : AUTO_GUARD_MS;
+    }
     window.scrollTo(0, scroll);
-    if (view.alert) setAlert(true);
+    // The end-of-rest colour carries over to the set for a moment, unless the rest ended long ago.
+    const flashMs = restEndedAt === null ? 0 : restEndedAt + REST_END_FLASH_MS - Date.now();
+    if (view.alert || flashMs > 0) setAlert(true);
+    if (flashMs > 0 && !view.alert) {
+      flashTimer = setTimeout(() => {
+        flashTimer = null;
+        if (!left) setAlert(false);
+      }, flashMs);
+    }
     if (view.tick) ticker = createTicker(view.tick, { intervalMs: 250 });
   }
 
@@ -279,42 +325,49 @@ function setView(ctx) {
 function restView(ctx) {
   const { current, local, act, topbar, errorLine, redrawSoon } = ctx;
   const endsAt = current.restEndsAt;
-  local.lastSeen ??= Date.now();
-  const over = isOver(endsAt, Date.now());
+  const skip = () => act((doc, now) => flow.skipRest(doc, { now }));
+  const next = h('p', { class: 'session-next' }, nextSetLabel(current.nextSet));
 
-  const title = h('p', { class: 'session-rest-word' });
-  const clock = over ? null : h('p', { class: 'session-clock' });
+  // Only reached when the automatic move to the next set could not be saved.
+  if (local.restStuck) {
+    return {
+      alert: true,
+      nodes: [
+        topbar(current, ''),
+        h('div', { class: 'session-rest' }, h('p', { class: 'session-rest-word' }, 'Repos terminé'), next),
+        h('div', { class: 'spacer' }),
+        errorLine,
+        h('div', { class: 'actions' }, button('Série suivante', skip, 'primary')),
+      ],
+    };
+  }
+
+  local.lastSeen ??= Date.now();
+  const clock = h('p', { class: 'session-clock' });
   const update = (now) => {
-    if (over) {
-      const since = overtimeSeconds(endsAt, now);
-      title.textContent = since > 0 ? `Repos terminé depuis ${formatSince(since)}` : 'Repos terminé';
-    } else {
-      title.textContent = 'Repos';
-      clock.textContent = formatClock(remainingSeconds(endsAt, now));
-    }
+    clock.textContent = formatClock(remainingSeconds(endsAt, now));
   };
   update(Date.now());
 
-  const extend = button('+30 s', () => act((doc, now) => flow.extendRest(doc, { seconds: 30, now })), over ? '' : 'session-wide');
-  const actions = over
-    ? [extend, button('Série suivante', () => act((doc, now) => flow.skipRest(doc, { now })), 'primary')]
-    : [button('Passer', () => act((doc, now) => flow.skipRest(doc, { now }))), extend];
-
   return {
-    alert: over,
     nodes: [
       topbar(current, ''),
-      h('div', { class: 'session-rest' }, title, clock, h('p', { class: 'session-next' }, nextSetLabel(current.nextSet))),
+      h('div', { class: 'session-rest' }, h('p', { class: 'session-rest-word' }, 'Repos'), clock, next),
       h('div', { class: 'spacer' }),
       errorLine,
-      h('div', { class: 'actions' }, actions),
+      h(
+        'div',
+        { class: 'actions' },
+        button('Passer', skip),
+        button('+30 s', () => act((doc, now) => flow.extendRest(doc, { seconds: 30, now })), 'session-wide'),
+      ),
     ],
     tick() {
       const now = Date.now();
       const beeps = dueBeeps(restEvents(endsAt), local.lastSeen, now, REST_BEEP_LATE_MS);
       local.lastSeen = now;
       for (const kind of beeps) ctx.app.sound.beep(kind);
-      if (isOver(endsAt, now) !== over) redrawSoon();
+      if (isOver(endsAt, now)) redrawSoon();
       else update(now);
     },
   };
