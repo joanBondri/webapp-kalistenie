@@ -159,13 +159,15 @@ export function createSound({ win = globalThis.window, nav = globalThis.navigato
     }
   }
 
+  // Resolves to null once the track plays, or to the name of the error that refused it.
+  // After a refusal sync() tries again.
   function attemptPlay(now) {
     lastAttemptAt = now;
+    const refusal = (error) => error?.name ?? 'Error';
     try {
-      const result = element.play();
-      if (typeof result?.catch === 'function') result.catch(() => {});
-    } catch {
-      // sync() tries again.
+      return Promise.resolve(element.play()).then(() => null, refusal);
+    } catch (error) {
+      return Promise.resolve(refusal(error));
     }
   }
 
@@ -203,7 +205,7 @@ export function createSound({ win = globalThis.window, nav = globalThis.navigato
     const cues = wanted.cues.filter(({ at }) => now - at <= LATE_CUE_MS).map(({ at, kind }) => ({ offsetMs: Math.max(0, at - now), kind }));
     if (cues.length === 0) {
       unload();
-      return;
+      return Promise.resolve(null);
     }
     const bytes = renderWav(cues);
     const url = win.URL.createObjectURL(new win.Blob([bytes], { type: 'audio/wav' }));
@@ -212,22 +214,25 @@ export function createSound({ win = globalThis.window, nav = globalThis.navigato
     track = { url, startedAt: now, seconds: wavInfo(bytes).seconds };
     if (previous) revoke(previous);
     describe();
-    attemptPlay(now);
+    return attemptPlay(now);
   }
 
   // Plays the signals of `spec` at their instants. Call it during a tap. Asking again for what is
   // already playing (same key) changes nothing, so a view can call it every time it is drawn.
+  // Never throws. The promise it returns says what happened, for the sound test of the settings:
+  // null when the track plays, otherwise what refused it ('unsupported', or an error name such
+  // as NotAllowedError). Without sound the visual signal remains.
   function play(spec) {
     try {
       if (wanted?.key === spec.key) {
         sync();
-        return;
+        return Promise.resolve(null);
       }
       wanted = { key: spec.key, cues: spec.cues.map(({ at, kind }) => ({ at, kind })), title: spec.title ?? '', subtitle: spec.subtitle ?? '' };
       applySessionType();
-      if (getElement()) start(clock());
-    } catch {
-      // No sound on this device: the visual signal remains.
+      return getElement() ? start(clock()) : Promise.resolve('unsupported');
+    } catch (error) {
+      return Promise.resolve(error?.name ?? 'Error');
     }
   }
 

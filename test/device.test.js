@@ -211,8 +211,8 @@ function makeSoundEnv() {
     }
     play() {
       this.calls.push('play');
-      if (this.playMode === 'throw') throw new Error('NotSupportedError');
-      if (this.playMode === 'reject') return Promise.reject(new Error('NotAllowedError'));
+      if (this.playMode === 'throw') throw Object.assign(new Error('no decoder'), { name: 'NotSupportedError' });
+      if (this.playMode === 'reject') return Promise.reject(Object.assign(new Error('no tap'), { name: 'NotAllowedError' }));
       this.paused = false;
       this.ended = false;
       this.readyState = 4;
@@ -478,6 +478,24 @@ test('a play() that throws is swallowed and tried again later', () => {
   element.playMode = 'ok';
   sound.sync();
   assert.equal(element.paused, false);
+});
+
+test('play says what happened: null when the track plays, otherwise what refused it', async () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  assert.equal(await sound.play(restSpec(90)), null);
+  assert.equal(await sound.play(restSpec(90)), null, 'already playing');
+  const [element] = env.elements;
+  element.playMode = 'reject';
+  assert.equal(await sound.play(restSpec(90, 'rest:2')), 'NotAllowedError');
+  element.playMode = 'throw';
+  assert.equal(await sound.play(restSpec(90, 'rest:3')), 'NotSupportedError');
+  element.playMode = 'ok';
+  assert.equal(await sound.play({ key: 'rest:4', cues: [], title: '', subtitle: '' }), null, 'nothing to play is not a refusal');
+  assert.equal(await createSound({ win: {}, nav: {}, clock: env.clock }).play(restSpec(90)), 'unsupported');
+  assert.equal(await createSound({ win: undefined, nav: undefined }).play(restSpec(90)), 'unsupported');
+  const broken = { ...env.win, Blob: class { constructor() { throw new TypeError('no blobs'); } } };
+  assert.equal(await createSound({ win: broken, nav: env.nav, clock: env.clock }).play(restSpec(90)), 'TypeError');
 });
 
 test('no signal ever comes late: past the end of the track nothing is restarted', () => {

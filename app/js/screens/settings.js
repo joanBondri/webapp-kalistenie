@@ -198,10 +198,23 @@ export function render(app, params = {}) {
   const retest = button('Refaire un test', () => app.navigate('session', { start: 'test' }));
   retest.disabled = active;
 
-  // The end-of-rest signal, right now: to check that it is heard and to set the volume.
+  // The end-of-rest signal, three times over a few seconds: long enough to set the volume with
+  // the phone's buttons while it plays. The line under the button says what the phone answered,
+  // as a sound that is refused or too quiet looks the same from here.
+  const soundStatus = h('p', { class: 'status', role: 'status' });
+  let soundTests = 0;
   const testSound = () => {
-    const at = Date.now() + 300;
-    app.sound.play({ key: `test:${at}`, cues: [{ at, kind: 'rest-end' }], title: 'Test du son', subtitle: 'Signal de fin de repos' });
+    const now = Date.now();
+    soundTests += 1;
+    const request = soundTests;
+    soundStatus.textContent = '';
+    const cues = [300, 2300, 4300].map((delay) => ({ at: now + delay, kind: 'rest-end' }));
+    app.sound.play({ key: `test:${now}`, cues, title: 'Test du son', subtitle: 'Signal de fin de repos' }).then((refusal) => {
+      if (request !== soundTests) return;
+      soundStatus.className = refusal === null ? 'status ok' : 'status error';
+      soundStatus.textContent =
+        refusal === null ? 'Signal lancé. Rien entendu ? Monte le volume pendant qu’il joue.' : `Le téléphone a refusé de jouer le son (${refusal}).`;
+    });
   };
 
   // Most used first: the backup, then the re-test, then the engine settings that are rarely touched.
@@ -241,7 +254,7 @@ export function render(app, params = {}) {
       h(
         'p',
         { class: 'muted small-text' },
-        'La fin d’un repos se signale par trois notes, au volume des médias, même en mode silencieux. Lance le test et règle le volume avec les boutons du téléphone.',
+        'La fin d’un repos se signale par trois notes, au volume des médias, même en mode silencieux. Le test les joue trois fois de suite : règle le volume avec les boutons du téléphone pendant ce temps.',
       ),
       h(
         'p',
@@ -249,6 +262,7 @@ export function render(app, params = {}) {
         'Téléphone verrouillé ou autre appli ouverte, le repos reste visible sur l’écran verrouillé, comme une lecture audio avec le temps restant, et le signal sonne quand même.',
       ),
       h('div', { class: 'actions' }, button('Tester le son', testSound)),
+      soundStatus,
     ),
     ...engineForm(app, save),
     h('div', { class: 'actions' }, button('Rétablir les réglages par défaut', reset)),
