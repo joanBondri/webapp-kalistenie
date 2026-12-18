@@ -101,6 +101,9 @@ function sessionScreen(app) {
   }
 
   app.wakeLock.enable();
+  // This screen is drawn inside the tap that opened it (start or resume): unlock the sound now,
+  // so a rest that ends before any tap on this screen still gives its signal.
+  app.sound.unlock();
   app.onLeave(() => {
     left = true;
     stopTicker();
