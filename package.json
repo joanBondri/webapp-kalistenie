@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node tools/serve.js",
-    "test": "node --test",
+    "test": "node --test test/*.test.js",
     "cache-version": "node tools/cache-version.js --write"
   }
 }

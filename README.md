@@ -10,7 +10,7 @@ Il faut Node 20 ou plus.
 
 ```sh
 npm start        # http://localhost:8080
-npm test         # tests unitaires (node --test)
+npm test         # tests unitaires
 ```
 
 ## Modifier l'appli
