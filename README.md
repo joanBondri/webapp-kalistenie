@@ -4,6 +4,25 @@ Web app personnelle de calisthénie, installée sur l'écran d'accueil d'un iPho
 
 Le dossier `app/` est le site publié tel quel : HTML, CSS et modules JavaScript, sans dépendance ni étape de build.
 
+## Ce que fait l'appli
+
+Cinq mouvements au poids de corps : tractions, dips, pompes, squats, et un gainage à la barre (suspendu, jambes relevées, tenu sans bouger et compté en secondes).
+
+- **Séance 0** : un test guidé des cinq max, avec 5 minutes de repos entre deux tests. Les max donnent les cibles de départ.
+- **Séance normale** : un circuit de plusieurs tours. Chaque mouvement se fait à sa cible, et le dernier tour est une série max.
+- **Séance plancher** : un seul tour à la cible, environ 10 minutes. Elle compte comme séance faite et ne change aucune cible.
+- **Chrono de repos** : il démarre tout seul après chaque série, sonne à la fin même en mode silencieux, et reste juste si le téléphone est verrouillé.
+- **Historique** : toutes les séances, et pour chaque mouvement le max actuel comparé au premier test.
+- **Réglages** : les paramètres du calcul des cibles, l'export et l'import.
+
+Après une séance normale, la cible de chaque mouvement suit une seule règle :
+
+1. une série à la cible ratée, ou une série max sous la cible : la cible baisse ;
+2. sinon, une série max qui dépasse la cible d'au moins la marge : la cible monte ;
+3. sinon elle ne change pas.
+
+Le pas et la marge se règlent par mouvement dans Réglages. Un changement compte à partir de la séance suivante, sans rien recalculer dans le passé.
+
 ## Lancer en local
 
 Il faut Node 20 ou plus.
@@ -53,10 +72,19 @@ Le fichier `calisthenie-AAAA-MM-JJ.json` contient toutes les séances et tous le
 | --- | --- |
 | `app/js/schema.js` | Version du schéma, valeurs par défaut, migration, validation |
 | `app/js/storage.js` | Seul accès au stockage du téléphone |
+| `app/js/engine.js` | Moteur de progression : séance à faire, nouvelles cibles, relecture de tout l'historique |
+| `app/js/session.js` | Déroulé d'une séance, étape par étape, enregistré à chaque étape |
+| `app/js/timer.js` | Calcul des durées à partir d'heures de fin, jamais d'un décompte |
+| `app/js/device.js` | Écran allumé pendant la séance, sons |
 | `app/js/backup.js` | Export et import du fichier de sauvegarde |
+| `app/js/labels.js` | Noms des mouvements et textes communs |
+| `app/js/ui.js` | Briques d'interface : boutons, compteur, confirmation |
 | `app/js/screens/` | Un fichier par écran |
+| `app/js/*-view.js`, `app/js/settings-form.js` | Ce que chaque écran affiche, sans toucher à la page, donc testable |
 | `app/sw.js` | Service worker : cache de l'appli et mise à jour |
 | `tools/` | Serveur local, version du cache, source de l'icône |
 | `test/` | Tests unitaires |
+
+Les max et les cibles ne sont jamais enregistrés : ils sont recalculés à partir de l'historique des séances à chaque affichage. Supprimer une séance ou importer une sauvegarde les remet donc à jour tout seul.
 
 Les idées hors périmètre sont notées dans `IDEES.md`.
