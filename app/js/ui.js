@@ -75,9 +75,18 @@ export function stepper({ value, min = 0, max = 999, step = 1, label, suffix = '
 }
 
 // In-page confirmation. Resolves to true only when the user taps the confirm button.
+// The answer is given as soon as a button is tapped; the dialog's own close event (Escape key)
+// only counts as a refusal, so nothing waits on the browser drawing its next frame.
 export function confirmDialog({ title, message, confirmLabel, cancelLabel = 'Annuler', danger = false }) {
   return new Promise((resolve) => {
-    let answer = false;
+    let settled = false;
+    const settle = (answer) => {
+      if (settled) return;
+      settled = true;
+      if (dialog.open) dialog.close();
+      dialog.remove();
+      resolve(answer);
+    };
     const dialog = h(
       'dialog',
       { class: 'confirm' },
@@ -86,21 +95,11 @@ export function confirmDialog({ title, message, confirmLabel, cancelLabel = 'Ann
       h(
         'div',
         { class: 'actions' },
-        button(
-          confirmLabel,
-          () => {
-            answer = true;
-            dialog.close();
-          },
-          danger ? 'danger filled' : 'primary',
-        ),
-        button(cancelLabel, () => dialog.close()),
+        button(confirmLabel, () => settle(true), danger ? 'danger filled' : 'primary'),
+        button(cancelLabel, () => settle(false)),
       ),
     );
-    dialog.addEventListener('close', () => {
-      dialog.remove();
-      resolve(answer);
-    });
+    dialog.addEventListener('close', () => settle(false));
     document.body.append(dialog);
     dialog.showModal();
   });
