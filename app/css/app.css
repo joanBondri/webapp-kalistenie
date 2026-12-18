@@ -1,0 +1,253 @@
+/* Light, high-contrast theme meant to stay readable outdoors. */
+
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --fg: #000000;
+  --muted: #3a3a3c;
+  --soft: #f0f0f0;
+  --danger: #b3001b;
+  --ok: #00602a;
+  --tap: 56px;
+  --radius: 14px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  font: 400 18px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#app {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 20px)
+    calc(env(safe-area-inset-bottom) + 20px) calc(env(safe-area-inset-left) + 20px);
+}
+
+/* The banner sits above the app and takes over the top safe area while it is shown. */
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 20px) 10px
+    calc(env(safe-area-inset-left) + 20px);
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 700;
+}
+
+.update-banner:not([hidden]) + #app {
+  padding-top: 16px;
+}
+
+.screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+h1 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 800;
+}
+
+h2 {
+  margin: 8px 0 0;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small-text {
+  font-size: 16px;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--tap);
+  margin: 0;
+  padding: 12px 16px;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--fg);
+  background: var(--bg);
+  border: 3px solid var(--fg);
+  border-radius: var(--radius);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.button.primary {
+  min-height: 72px;
+  font-size: 22px;
+  color: var(--bg);
+  background: var(--fg);
+}
+
+.button.danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.button.danger.filled {
+  color: var(--bg);
+  background: var(--danger);
+}
+
+.button.small {
+  width: auto;
+  min-height: 44px;
+  padding: 8px 16px;
+  font-size: 18px;
+}
+
+.update-banner .button {
+  border-color: var(--bg);
+}
+
+.button:disabled {
+  color: #6a6a6a;
+  background: var(--soft);
+  border-color: #a0a0a0;
+  cursor: default;
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.button:focus-visible {
+  outline: 4px solid #0a5cff;
+  outline-offset: 3px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.status {
+  min-height: 1.35em;
+  font-weight: 700;
+}
+
+.status.ok {
+  color: var(--ok);
+}
+
+.status.error {
+  color: var(--danger);
+}
+
+.details {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 16px;
+  color: var(--danger);
+}
+
+.card {
+  padding: 16px;
+  border: 3px solid var(--fg);
+  border-radius: var(--radius);
+}
+
+.version {
+  font-size: 14px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+dialog.confirm {
+  width: min(92vw, 440px);
+  padding: 20px;
+  color: var(--fg);
+  background: var(--bg);
+  border: 3px solid var(--fg);
+  border-radius: 18px;
+}
+
+dialog.confirm::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+dialog.confirm h2 {
+  margin: 0 0 8px;
+}
+
+dialog.confirm .actions {
+  margin-top: 20px;
+}
+
+.noscript {
+  padding: 24px;
+  font-weight: 700;
+}

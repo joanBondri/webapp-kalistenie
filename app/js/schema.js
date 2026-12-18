@@ -69,7 +69,6 @@ function checkSettings(value, where, errors) {
   number('step', (v) => isInt(v) && v >= 1 && v <= 20, 'entier de 1 à 20 attendu');
   number('restSeconds', (v) => isInt(v) && v >= 0 && v <= 3600, 'entier de 0 à 3600 attendu');
   number('testRestSeconds', (v) => isInt(v) && v >= 0 && v <= 3600, 'entier de 0 à 3600 attendu');
-  number('floorSets', (v) => isInt(v) && v >= 1 && v <= 10, 'entier de 1 à 10 attendu');
 
   const order = value.exerciseOrder;
   const isPermutation =
@@ -80,6 +79,7 @@ function checkSettings(value, where, errors) {
     errors.push(`${where}.exerciseOrder : les ${EXERCISES.length} mouvements, une fois chacun`);
   }
   out.exerciseOrder = Array.isArray(order) ? [...order] : order;
+  number('floorSets', (v) => isInt(v) && v >= 1 && v <= 10, 'entier de 1 à 10 attendu');
   return out;
 }
 
