@@ -576,3 +576,31 @@ test('the specification given to play is not kept by reference', () => {
   sound.play(restSpec(90));
   assert.ok(Math.abs(env.loaded().firstSignalAt - 90) < 0.001);
 });
+
+test('with the sound off nothing is loaded, so the music of another app plays on', async () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  sound.setEnabled(false);
+  assert.equal(await sound.play(restSpec(90)), 'disabled');
+  sound.sync();
+  assert.equal(env.elements.length, 0);
+  assert.equal(env.nav.audioSession.type, 'auto');
+  assert.equal(env.nav.mediaSession.metadata, null);
+});
+
+test('turning the sound off mid-rest stops the track, and back on it resumes in step', () => {
+  const env = makeSoundEnv();
+  const sound = createSound(env);
+  sound.play(restSpec(90));
+  sound.setEnabled(false);
+  assert.deepEqual(env.elements[0].calls, ['play', 'pause', 'load']);
+  assert.equal(env.nav.audioSession.type, 'auto');
+  env.advance(30_000);
+  sound.sync();
+  assert.equal(env.elements[0].count('play'), 1, 'nothing restarts it');
+  sound.setEnabled(true);
+  sound.play(restSpec(90));
+  assert.equal(env.elements[0].count('play'), 2);
+  assert.equal(env.nav.audioSession.type, 'playback');
+  assert.ok(Math.abs(env.loaded().firstSignalAt - 60) < 0.001);
+});

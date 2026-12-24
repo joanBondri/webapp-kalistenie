@@ -344,6 +344,10 @@ function restView(ctx) {
     };
   }
 
+  const { soundOn } = ctx.app.doc;
+  // Within reach here: a rest is when one notices that the signal has cut the music. Turned back
+  // on, the redraw starts the track inside this tap.
+  const soundToggle = button(soundOn ? 'Couper le son' : 'Remettre le son', () => act((doc) => ({ ...doc, soundOn: !soundOn })), 'link session-sound');
   const clock = h('p', { class: 'session-clock' });
   const update = (now) => {
     clock.textContent = formatClock(remainingSeconds(endsAt, now));
@@ -356,7 +360,7 @@ function restView(ctx) {
     sound: { key: `rest:${endsAt}`, cues: restEvents(endsAt), title: 'Repos', subtitle: nextSetLabel(current.nextSet) },
     nodes: [
       topbar(current, ''),
-      h('div', { class: 'session-rest' }, h('p', { class: 'session-rest-word' }, 'Repos'), clock, next),
+      h('div', { class: 'session-rest' }, h('p', { class: 'session-rest-word' }, 'Repos'), clock, next, soundToggle),
       h('div', { class: 'spacer' }),
       errorLine,
       h(

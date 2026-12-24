@@ -28,6 +28,7 @@ const app = {
     const result = this.storage.load();
     this.doc = result.ok ? result.doc : null;
     this.loadError = result.ok ? null : result;
+    this.applySound();
   },
 
   // Writes first, then updates memory: what is on screen is always what is on disk.
@@ -37,6 +38,7 @@ const app = {
     if (result.ok) {
       this.doc = doc;
       this.loadError = null;
+      this.applySound();
       // Once there is something worth keeping, ask the browser never to evict it.
       if (!hadSessions && doc.sessions.length > 0) requestPersistence();
     }
@@ -48,8 +50,13 @@ const app = {
     if (result.ok) {
       this.doc = createEmptyDocument();
       this.loadError = null;
+      this.applySound();
     }
     return result;
+  },
+
+  applySound() {
+    this.sound.setEnabled(this.doc?.soundOn ?? true);
   },
 
   // Maxes and targets are never stored: they are replayed from the session history.

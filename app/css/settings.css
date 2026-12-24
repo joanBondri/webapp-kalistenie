@@ -132,3 +132,52 @@
   color: var(--bg);
   background: var(--danger);
 }
+
+.settings .settings-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: var(--tap);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.settings .settings-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 68px;
+  height: 40px;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--bg);
+  border: 3px solid var(--fg);
+  border-radius: 20px;
+  cursor: pointer;
+}
+
+.settings .settings-switch::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 26px;
+  height: 26px;
+  background: var(--fg);
+  border-radius: 50%;
+}
+
+.settings .settings-switch:checked {
+  background: var(--fg);
+}
+
+.settings .settings-switch:checked::before {
+  left: 32px;
+  background: var(--bg);
+}
+
+.settings .settings-switch:focus-visible {
+  outline: 4px solid #0a5cff;
+  outline-offset: 3px;
+}

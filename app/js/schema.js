@@ -53,6 +53,7 @@ export function createEmptyDocument() {
     app: APP_ID,
     schemaVersion: SCHEMA_VERSION,
     settings: createDefaultSettings(),
+    soundOn: true,
     sessions: [],
     active: null,
   };
@@ -317,6 +318,10 @@ export function validateDocument(value) {
   }
 
   const settings = checkSettings(value.settings, 'settings', errors);
+  // Kept out of `settings`, which every session copies: it has no part in the engine.
+  // Documents written before this choice existed have the sound on.
+  const soundOn = value.soundOn ?? true;
+  if (typeof soundOn !== 'boolean') errors.push('soundOn : vrai ou faux attendu');
   let sessions = [];
   if (!Array.isArray(value.sessions)) {
     errors.push('sessions : liste attendue');
@@ -337,7 +342,7 @@ export function validateDocument(value) {
   }
 
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, doc: { app: APP_ID, schemaVersion: SCHEMA_VERSION, settings, sessions, active } };
+  return { ok: true, doc: { app: APP_ID, schemaVersion: SCHEMA_VERSION, settings, soundOn, sessions, active } };
 }
 
 // Entry point for anything read from outside the running app (storage, import file):

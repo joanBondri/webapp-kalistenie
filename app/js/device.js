@@ -126,14 +126,16 @@ export function createSound({ win = globalThis.window, nav = globalThis.navigato
   // What the element holds: { url, startedAt, seconds }.
   let track = null;
   let lastAttemptAt = -Infinity;
+  let enabled = true;
 
   // "playback" is the session type of music players: audible with the switch on silent, and
   // allowed to go on in the background. A media element gets it by default; asking for it
-  // explicitly costs nothing. It pauses music from another app, which this user does not play.
-  function applySessionType() {
+  // explicitly costs nothing. It pauses music from another app: with the sound off (setEnabled)
+  // no track is ever loaded and the page goes back to "auto", so that music plays on.
+  function applySessionType(type) {
     try {
       const session = nav?.audioSession;
-      if (session && session.type !== 'playback') session.type = 'playback';
+      if (session && session.type !== type) session.type = type;
     } catch {
       // Older iOS: the default of a media element already is what we want.
     }
@@ -221,15 +223,17 @@ export function createSound({ win = globalThis.window, nav = globalThis.navigato
   // already playing (same key) changes nothing, so a view can call it every time it is drawn.
   // Never throws. The promise it returns says what happened, for the sound test of the settings:
   // null when the track plays, otherwise what refused it ('unsupported', or an error name such
-  // as NotAllowedError). Without sound the visual signal remains.
+  // as NotAllowedError; 'disabled' when the user turned the sound off). Without sound the visual
+  // signal remains.
   function play(spec) {
+    if (!enabled) return Promise.resolve('disabled');
     try {
       if (wanted?.key === spec.key) {
         sync();
         return Promise.resolve(null);
       }
       wanted = { key: spec.key, cues: spec.cues.map(({ at, kind }) => ({ at, kind })), title: spec.title ?? '', subtitle: spec.subtitle ?? '' };
-      applySessionType();
+      applySessionType('playback');
       return getElement() ? start(clock()) : Promise.resolve('unsupported');
     } catch (error) {
       return Promise.resolve(error?.name ?? 'Error');
@@ -266,5 +270,14 @@ export function createSound({ win = globalThis.window, nav = globalThis.navigato
     }
   }
 
-  return { play, sync, stop };
+  // The user's choice. Turning the sound off stops what is playing at once.
+  function setEnabled(on) {
+    if (on === enabled) return;
+    enabled = on;
+    if (on) return;
+    stop();
+    applySessionType('auto');
+  }
+
+  return { play, sync, stop, setEnabled };
 }

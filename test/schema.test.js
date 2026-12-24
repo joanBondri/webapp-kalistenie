@@ -284,3 +284,12 @@ test('readDocument accepts a current document without migrating', () => {
   assert.equal(result.ok, true);
   assert.equal(result.migrated, false);
 });
+
+test('the sound choice is kept, is on when absent, and must be a boolean', () => {
+  const doc = createEmptyDocument();
+  assert.equal(validateDocument({ ...doc, soundOn: false }).doc.soundOn, false);
+  const { soundOn, ...older } = doc;
+  assert.equal(soundOn, true);
+  assert.equal(readDocument(older).doc.soundOn, true);
+  assert.equal(validateDocument({ ...doc, soundOn: 'non' }).ok, false);
+});

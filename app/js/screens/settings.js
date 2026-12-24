@@ -14,6 +14,10 @@ import {
 import { button, confirmDialog, h, plural, stepper } from '../ui.js';
 
 const TOAST_MS = 2500;
+const SOUND_HELP = {
+  true: 'Trois notes à la fin d’un repos, au volume des médias, même en mode silencieux ou téléphone verrouillé. Le signal met ta musique en pause : coupe le son pour l’écouter pendant la séance.',
+  false: 'Ta musique continue pendant la séance. La fin d’un repos et le chrono du gainage ne se voient qu’à l’écran : laisse l’appli ouverte.',
+};
 
 function countLabel(doc) {
   const count = doc.sessions.length;
@@ -174,7 +178,7 @@ export function render(app, params = {}) {
   const reset = async () => {
     const confirmed = await confirmDialog({
       title: 'Rétablir les réglages par défaut ?',
-      message: 'Tous les réglages ci-dessus reprennent leur valeur de départ. Tes séances ne bougent pas.',
+      message: 'Les paramètres, l’ordre et la progression reprennent leur valeur de départ. Le son et tes séances ne bougent pas.',
       confirmLabel: 'Rétablir',
     });
     if (!confirmed) return;
@@ -198,6 +202,23 @@ export function render(app, params = {}) {
   const retest = button('Refaire un test', () => app.navigate('session', { start: 'test' }));
   retest.disabled = active;
 
+  const soundOn = app.doc.soundOn;
+  const soundSwitch = h('input', { type: 'checkbox', role: 'switch', class: 'settings-switch', checked: soundOn });
+  soundSwitch.addEventListener('change', () => {
+    const on = soundSwitch.checked;
+    if (!app.commit({ ...app.doc, soundOn: on }).ok) {
+      soundSwitch.checked = !on;
+      toast.show('error', 'L’enregistrement a échoué. Le réglage n’a pas changé.');
+      return;
+    }
+    soundTest.disabled = !on;
+    soundHelp.textContent = SOUND_HELP[on];
+    soundTests += 1; // a test still waiting for its answer has nothing left to say
+    soundStatus.textContent = '';
+    toast.show('ok', on ? 'Son activé' : 'Son coupé');
+  });
+  const soundHelp = h('p', { class: 'muted small-text' }, SOUND_HELP[soundOn]);
+
   // The end-of-rest signal, three times over a few seconds: long enough to set the volume with
   // the phone's buttons while it plays. The line under the button says what the phone answered,
   // as a sound that is refused or too quiet looks the same from here.
@@ -216,6 +237,9 @@ export function render(app, params = {}) {
         refusal === null ? 'Signal lancé. Rien entendu ? Monte le volume pendant qu’il joue.' : `Le téléphone a refusé de jouer le son (${refusal}).`;
     });
   };
+
+  const soundTest = button('Tester le son', testSound);
+  soundTest.disabled = !soundOn;
 
   // Most used first: the backup, then the re-test, then the engine settings that are rarely touched.
   screen = h(
@@ -251,17 +275,9 @@ export function render(app, params = {}) {
       'div',
       { class: 'settings-group' },
       h('h2', {}, 'Signal sonore'),
-      h(
-        'p',
-        { class: 'muted small-text' },
-        'La fin d’un repos se signale par trois notes, au volume des médias, même en mode silencieux. Le test les joue trois fois de suite : règle le volume avec les boutons du téléphone pendant ce temps.',
-      ),
-      h(
-        'p',
-        { class: 'muted small-text' },
-        'Téléphone verrouillé ou autre appli ouverte, le repos reste visible sur l’écran verrouillé, comme une lecture audio avec le temps restant, et le signal sonne quand même.',
-      ),
-      h('div', { class: 'actions' }, button('Tester le son', testSound)),
+      h('label', { class: 'settings-switch-row' }, h('span', {}, 'Son pendant la séance'), soundSwitch),
+      soundHelp,
+      h('div', { class: 'actions' }, soundTest),
       soundStatus,
     ),
     ...engineForm(app, save),

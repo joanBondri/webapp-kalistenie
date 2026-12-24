@@ -123,6 +123,10 @@ textarea.session-text {
   font-weight: 700;
 }
 
+.button.link.session-sound {
+  align-self: center;
+}
+
 .button.session-wide {
   min-height: 72px;
 }

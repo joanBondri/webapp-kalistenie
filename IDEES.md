@@ -2,13 +2,28 @@
 
 Idées notées en cours de route. Rien de ce qui est ici n'est codé.
 
+## Version 2 : bilan du parcours complet (24 décembre 2026)
+
+Par ordre de priorité.
+
+1. **Série max trompeuse** : elle est préremplie avec la cible, donc un tap machinal enregistre une fausse série max. « À battre » montre la cible, pas le nombre qui fait monter la cible.
+2. **Écran de série vide** : y mettre le dernier résultat, la série suivante et « Annuler la dernière série ».
+3. **Fin de repos sans le son** : le jaune ne dure que 3 secondes. Le garder jusqu'au premier tap, et changer de couleur sur les 10 dernières secondes.
+4. **Variantes** : échelle de difficulté par mouvement, avec passage à la suivante quand la cible est assez haute. Le champ `variant` existe déjà, mais le moteur ne calcule qu'un état par mouvement.
+5. **Progression** : baisser après deux échecs plutôt qu'un, repérer une stagnation, tenir compte du ressenti, aujourd'hui enregistré sans être utilisé.
+6. **Choix des mouvements** : les cinq sont obligatoires, dans les tests comme dans les séances.
+7. **Courbes** : une par mouvement dans l'historique.
+8. **Rythme** : objectif de séances par semaine et régularité sur l'accueil.
+9. **Sauvegarde** : rappel d'export, voir plus bas.
+10. **Rangement** : Réglages dépasse cinq écrans de haut, avec « Tout effacer » en premier. Sur un écran de 600 px de haut, « Démarrer la séance » passe sous le bord.
+
 ## Séance
 
 - **Annuler la dernière série** : revenir sur une série validée par erreur sans attendre le récap.
 - **Dernier résultat sous la cible** : afficher sur la série ce qui a été fait à la séance précédente.
 - **Recommencer une tenue** : un bouton « Recommencer » pendant le décompte du gainage.
 - **Vibration à la fin du repos** : impossible aujourd'hui, Safari sur iPhone ne donne pas accès au vibreur.
-- **Signal sans couper la musique** : la piste des signaux interrompt une musique en cours. À revoir si la musique revient pendant les séances.
+- **Signal par-dessus la musique** : aujourd'hui c'est la musique ou le signal. Essayer sur l'iPhone une session audio de type « ambient » ou « transient », qui se mélange aux autres applis ; probablement muette en mode silencieux et téléphone verrouillé.
 
 ## Notifications
 

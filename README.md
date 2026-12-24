@@ -13,6 +13,7 @@ Cinq mouvements au poids de corps : tractions, dips, pompes, squats, et un gaina
 - **Séance plancher** : un seul tour à la cible, environ 10 minutes. Elle compte comme séance faite et ne change aucune cible.
 - **Chrono de repos** : il démarre tout seul après chaque série et reste juste si le téléphone est verrouillé. À la fin, la série suivante s'affiche d'elle-même, avec un signal sonore et un écran jaune quelques secondes. « +30 s » rallonge le repos, « Passer » l'écourte.
 - **Signal sonore** : il passe par le son des médias, donc il s'entend en mode silencieux et téléphone verrouillé. Pendant un repos, l'écran verrouillé montre une lecture audio « Repos » avec le temps restant.
+- **Son coupé** : dans Réglages ou pendant un repos (« Couper le son »). L'appli ne lit alors plus aucun son, donc une musique lancée dans une autre appli continue. La fin du repos ne se voit plus qu'à l'écran.
 - **Historique** : toutes les séances, et pour chaque mouvement le max actuel comparé au premier test.
 - **Réglages** : les paramètres du calcul des cibles, le test du signal sonore, l'export et l'import.
 - **La méthode** : une page qui explique chaque choix de l'appli, ce que la recherche en dit et ce qui reste une simple règle pratique, avec les études en lien.
@@ -31,7 +32,7 @@ Le signal de fin de repos et les bips du gainage sont joués par un élément au
 
 Au tap qui lance un repos ou une tenue, l'appli fabrique une piste WAV (du silence, puis les signaux à leurs instants) et la met en lecture. iOS continue de lire une piste déjà lancée quand l'écran se verrouille, alors qu'il refuse d'en démarrer une depuis l'arrière-plan. C'est aussi cette lecture qui fait apparaître le repos sur l'écran verrouillé.
 
-Limites connues : le volume est celui des médias, réglé avec les boutons du téléphone, et une musique en cours est interrompue par la piste. Une web app ne peut pas afficher de compte à rebours dans les notifications, ni programmer une notification sans serveur.
+Limites connues : le volume est celui des médias, réglé avec les boutons du téléphone, et une musique en cours est interrompue par la piste, sauf si le son est coupé dans l'appli. Une web app ne peut pas afficher de compte à rebours dans les notifications, ni programmer une notification sans serveur.
 
 ## Lancer en local
 
