@@ -34,7 +34,36 @@ export const EXERCISE_LABELS = Object.freeze({
       'Le chrono s’arrête dès que les jambes redescendent',
     ],
   },
+  negpullup: { name: 'Descentes de traction', short: 'Descentes', criteria: ['Départ menton au-dessus de la barre', 'Descente de 5 secondes', 'Bras tendus en bas', 'Remonte en sautant'] },
+  chinup: { name: 'Tractions paumes vers toi', short: 'Supination', criteria: ['Prise en supination, largeur des épaules', 'Départ bras tendus', 'Menton au-dessus de la barre', 'Sans élan'] },
+  archerpullup: { name: 'Tractions archer', short: 'Tract. archer', criteria: ['Prise large', 'Monte vers une main, l’autre bras tendu', 'Compte les reps d’un seul côté, fais les deux'] },
+  row: { name: 'Rowing barre basse', short: 'Rowing', criteria: ['Sous la barre, corps droit, talons au sol', 'Poitrine à la barre', 'Bras tendus en bas'] },
+  elevatedrow: { name: 'Rowing pieds surélevés', short: 'Rowing suré.', criteria: ['Pieds à hauteur de la barre', 'Corps droit', 'Poitrine à la barre', 'Bras tendus en bas'] },
+  slowdip: { name: 'Dips lents', short: 'Dips lents', criteria: ['Descente de 4 secondes', 'Épaule au niveau du coude en bas', 'Verrouillage en haut'] },
+  declinepushup: { name: 'Pompes pieds surélevés', short: 'Pompes suré.', criteria: ['Pieds sur un banc', 'Corps gainé', 'Poitrine à un poing du sol', 'Bras tendus en haut'] },
+  archerpushup: { name: 'Pompes archer', short: 'Pompes archer', criteria: ['Mains très écartées', 'Descends vers une main, l’autre bras tendu', 'Compte les reps d’un seul côté, fais les deux'] },
+  pike: { name: 'Pompes épaules', short: 'Épaules', criteria: ['Hanches hautes, corps en V inversé', 'Tête vers le sol, devant les mains', 'Bras tendus en haut'] },
+  elevatedpike: { name: 'Pompes épaules surélevées', short: 'Épaules suré.', criteria: ['Pieds sur un banc, hanches hautes', 'Tête vers le sol, devant les mains', 'Bras tendus en haut'] },
+  bulgarian: { name: 'Fentes bulgares', short: 'Fentes bulg.', criteria: ['Pied arrière sur un banc', 'Cuisse avant à l’horizontale en bas', 'Compte les reps d’une seule jambe, fais les deux'] },
+  pistol: { name: 'Squats sur une jambe', short: 'Pistol', criteria: ['Une jambe tendue devant', 'Descente complète, talon au sol', 'Compte les reps d’une seule jambe, fais les deux'] },
+  bridge: { name: 'Pont fessier', short: 'Pont fessier', criteria: ['Dos au sol, talons loin des fesses', 'Monte jusqu’au corps aligné', 'Serre une seconde en haut'] },
+  singlebridge: { name: 'Pont sur une jambe', short: 'Pont 1 jambe', criteria: ['Dos au sol, un seul pied d’appui', 'Hanches à niveau', 'Compte les reps d’une seule jambe, fais les deux'] },
+  legraise: { name: 'Relevés de jambes', short: 'Relevés', criteria: ['Suspendu à la barre, bras tendus', 'Jambes tendues jusqu’à l’horizontale', 'Descente contrôlée, sans balancer'] },
+  toestobar: { name: 'Pieds à la barre', short: 'Pieds barre', criteria: ['Suspendu à la barre, bras tendus', 'Pieds jusqu’à la barre', 'Descente contrôlée, sans balancer'] },
 });
+
+export const ZONE_LABELS = Object.freeze({
+  pull: 'Tirage',
+  push: 'Poussée',
+  quads: 'Avant des jambes',
+  posterior: 'Arrière des jambes',
+  core: 'Abdos',
+});
+
+// "Séance B", "Séance plancher", "Test des max"; plain "Séance" for those done before the rotation.
+export function sessionTitle(session) {
+  return session.type === 'normal' && session.day ? `Séance ${session.day}` : SESSION_TYPE_LABELS[session.type];
+}
 
 export const SESSION_TYPE_LABELS = Object.freeze({
   test: 'Test des max',

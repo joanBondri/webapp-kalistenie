@@ -22,6 +22,19 @@ const tours = (count) => `${count} ${count > 1 ? 'tours' : 'tour'}`;
 // current value when the choice can be changed in the settings.
 export const METHOD_SECTIONS = Object.freeze([
   {
+    id: 'rotation',
+    title: 'Trois séances en rotation',
+    level: 'practice',
+    does: 'Les séances A, B et C se suivent, sans jour fixe : sauter un jour ne fait sauter aucune zone. Le tirage revient deux fois par séance, la poussée une fois.',
+    text: [
+      'À volume égal, répartir les séries sur plus ou moins de séances change peu les résultats. Alterner sert surtout à travailler plus de mouvements sans allonger la séance.',
+      'Le partage exact entre les zones est un choix, pas un résultat d’étude. Il part de ton retard en tirage.',
+      'Quand ton max montre qu’un mouvement devient facile, l’appli propose une variante plus dure. Les seuils sont des repères pratiques. Un nouveau mouvement commence par une série max, qui fixe sa cible.',
+      'Le rowing commence avec une série de moins pendant ses six premières séances, par prudence pour les coudes.',
+    ],
+    sources: ['schoenfeld2019', 'pelland2026'],
+  },
+  {
     id: 'target',
     title: 'Des séries à 60 % de ton max',
     level: 'partial',
@@ -71,7 +84,7 @@ export const METHOD_SECTIONS = Object.freeze([
     text: [
       'Pour le muscle, se reposer plus d’une minute aide un peu ; au-delà de 90 s, on ne voit plus de différence (synthèse de 9 études).',
       'Alterner une poussée et un tirage permet de faire au moins autant de travail en moins de temps, au prix d’un peu plus de fatigue.',
-      'Réserve : dips et pompes font travailler les mêmes muscles, tractions et gainage à la barre la même prise. Entre eux, le vrai repos n’est que de 90 s. L’ordre des mouvements se change dans Réglages.',
+      'Réserve : tractions, rowing et gainage à la barre fatiguent la même prise. Quand ils se suivent, elle ne se repose que 90 s. L’ordre des mouvements se change dans Réglages.',
     ],
     setting: (settings) => `Ton réglage : ${settings.restSeconds} s entre deux séries.`,
     sources: ['singer2024', 'robbins2010', 'paz2017'],
@@ -83,8 +96,8 @@ export const METHOD_SECTIONS = Object.freeze([
     does: 'Par mouvement : deux séries à la cible, puis la série max.',
     text: [
       'Plus on fait de séries dans la semaine, plus on progresse, mais chaque série ajoutée rapporte moins que la précédente, surtout pour la force (synthèse de 67 études).',
-      'Le point faible est ici : une seule série par mouvement est vraiment dure. À deux ou trois séances par semaine, cela fait deux ou trois séries dures par mouvement, quand une revue conseille au moins quatre séries par groupe musculaire et par semaine.',
-      'Le nombre de séances compte surtout parce qu’il ajoute du volume. Avec si peu par séance, c’est lui qui fait la dose. L’appli n’impose aucun rythme : deux ou trois séances par semaine, avec un jour entre deux, est un rythme courant. C’est une suggestion, pas un résultat d’étude.',
+      'Une seule série par mouvement est vraiment dure. Une revue conseille au moins quatre séries par groupe musculaire et par semaine. En trois séances, le programme de départ en compte 18 pour le tirage, 9 pour la poussée et 6 pour chaque autre zone, dont un tiers de séries max.',
+      'Le nombre de séances compte surtout parce qu’il ajoute du volume. Avec si peu par séance, c’est lui qui fait la dose. L’appli n’impose aucun rythme : trois séances par semaine, avec un jour entre deux, font un tour complet du programme. C’est une suggestion, pas un résultat d’étude.',
     ],
     setting: (settings) => `Ton réglage : ${tours(settings.setsPerExercise)} par séance.`,
     sources: ['pelland2026', 'ralston2017', 'iversen2021', 'schoenfeld2019'],
@@ -119,7 +132,7 @@ export const METHOD_SECTIONS = Object.freeze([
     id: 'extra',
     title: 'Squats et gainage à la barre',
     level: 'practice',
-    does: 'Ajoutés à ta demande, sur la même règle que les autres. Le gainage se compte en secondes.',
+    does: 'Sur la même règle que les autres. Le gainage se compte en secondes.',
     text: [
       'Les squats au poids du corps deviennent vite légers. Or les charges légères donnent nettement moins de force que les lourdes, et à très faible charge le muscle grossit moins. Plus tu montes en reps, plus le travail tire vers l’endurance. Un essai sur des squats au poids du corps les rendait plus durs, jusqu’à une jambe, au lieu d’ajouter des reps ; il ne comptait que 13 personnes.',
       'Pour le gainage jambes relevées, je n’ai trouvé aucune étude sur cette tenue. Le travail statique renforce bien, mais surtout dans la position travaillée et quand l’effort est intense. Tenir de plus en plus longtemps tire vers l’endurance, et il est probable que la prise ou les fléchisseurs de hanche lâchent avant les abdos.',
@@ -141,8 +154,8 @@ export const METHOD_SECTIONS = Object.freeze([
 
 export const METHOD_LIMITS = Object.freeze([
   ['Le muscle.', 'Deux séries sur trois s’arrêtent loin de l’échec, là où elles font le moins grossir.'],
-  ['La force maximale.', 'Sans charge ni variante plus dure, tout glisse vers beaucoup de reps légères. Le lest et les variantes sont prévus pour plus tard.'],
-  ['L’équilibre.', 'Deux mouvements de poussée (dips, pompes) pour un seul de tirage, et rien pour l’arrière des jambes.'],
+  ['La force maximale.', 'Sans charge, tout glisse vers beaucoup de reps légères. Les variantes plus dures repoussent cette limite ; le lest n’est pas prévu.'],
+  ['La priorité au tirage.', 'Deux fois plus de tirage que de poussée : un choix pour rattraper un retard, à rééquilibrer dans Réglages une fois le retard comblé.'],
   ['Le rythme.', 'Rien n’impose un nombre de séances par semaine.'],
   ['La preuve d’ensemble.', 'Le programme complet n’a jamais été testé.'],
 ]);

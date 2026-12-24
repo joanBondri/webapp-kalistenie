@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { EXERCISE_IDS, createDefaultSettings } from '../app/js/schema.js';
+import { EXERCISE_IDS, TEST_IDS, createDefaultSettings } from '../app/js/schema.js';
 import { applySession, currentMax, needsTest, planSession, planVolumeBlock, rebuildState } from '../app/js/engine.js';
 import { makeSession, makeSet } from './helpers.js';
 
@@ -22,12 +22,16 @@ const entry = (exercise, overrides = {}) => ({
   firstTestMax: 8,
   currentTarget: 4,
   bestAmrap: null,
+  sessionCount: 10,
   ...overrides,
 });
 
 // A state where every movement has been tested.
 const fullState = (overrides = {}) =>
   deepFreeze(Object.fromEntries(EXERCISE_IDS.map((id) => [id, entry(id, overrides[id])])));
+
+// The same movements in every session.
+const only = (ids) => ({ A: ids, B: ids, C: ids });
 
 const work = (exercise, targetReps, reps) => makeSet({ exercise, kind: 'work', targetReps, reps });
 const amrap = (exercise, reps) => makeSet({ exercise, kind: 'amrap', targetReps: null, reps });
@@ -142,6 +146,7 @@ test('first test: base is floor(max * startFraction), never below 1', () => {
     firstTestMax: 8,
     currentTarget: 4,
     bestAmrap: null,
+    sessionCount: 0,
   });
   assert.equal(state.dip.currentTarget, 5);
   assert.equal(state.pushup.currentTarget, 1);
@@ -203,6 +208,7 @@ test('re-test with a lower max resets the target to the new base', () => {
     firstTestMax: 6,
     currentTarget: 5,
     bestAmrap: null,
+    sessionCount: 10,
   });
   assert.equal(next.dip, state.dip);
 });
@@ -255,7 +261,7 @@ test('an in-progress session is ignored', () => {
 
 test('planSession normal: work rounds at the current target, then a max round', () => {
   const state = fullState({ dip: { currentTarget: 6 }, squat: { currentTarget: 20 }, lhang: { currentTarget: 15 } });
-  const plan = planSession(state, settings(), 'normal');
+  const plan = planSession(state, settings({ program: only(TEST_IDS) }), 'normal');
   assert.equal(plan.length, 15);
   const workRound = [
     { exercise: 'pullup', kind: 'work', targetReps: 4 },
@@ -268,13 +274,13 @@ test('planSession normal: work rounds at the current target, then a max round', 
   assert.deepEqual(plan.slice(5, 10), workRound);
   assert.deepEqual(
     plan.slice(10),
-    EXERCISE_IDS.map((exercise) => ({ exercise, kind: 'amrap', targetReps: null })),
+    TEST_IDS.map((exercise) => ({ exercise, kind: 'amrap', targetReps: null })),
   );
 });
 
 test('planSession normal with one set per exercise is only the max round, in the custom order', () => {
   const order = ['lhang', 'squat', 'dip', 'pullup', 'pushup'];
-  const plan = planSession(fullState(), settings({ setsPerExercise: 1, exerciseOrder: order }), 'normal');
+  const plan = planSession(fullState(), settings({ setsPerExercise: 1, program: only(order) }), 'normal');
   assert.deepEqual(
     plan,
     order.map((exercise) => ({ exercise, kind: 'amrap', targetReps: null })),
@@ -283,14 +289,14 @@ test('planSession normal with one set per exercise is only the max round, in the
 
 test('planSession normal follows the custom order in every round', () => {
   const order = ['squat', 'pullup', 'lhang', 'pushup', 'dip'];
-  const plan = planSession(fullState(), settings({ setsPerExercise: 2, exerciseOrder: order }), 'normal');
+  const plan = planSession(fullState(), settings({ setsPerExercise: 2, program: only(order) }), 'normal');
   assert.deepEqual(plan.map((s) => s.exercise), [...order, ...order]);
   assert.deepEqual(plan.map((s) => s.kind), [...Array(5).fill('work'), ...Array(5).fill('amrap')]);
 });
 
 test('planSession floor: floorSets rounds of work sets, no max set', () => {
   const order = ['dip', 'pullup', 'pushup', 'lhang', 'squat'];
-  const plan = planSession(fullState({ dip: { currentTarget: 2 } }), settings({ floorSets: 2, exerciseOrder: order }), 'floor');
+  const plan = planSession(fullState({ dip: { currentTarget: 2 } }), settings({ floorSets: 2, program: only(order) }), 'floor');
   assert.equal(plan.length, 10);
   assert.deepEqual(plan.map((s) => s.exercise), [...order, ...order]);
   assert.ok(plan.every((s) => s.kind === 'work'));
@@ -299,36 +305,31 @@ test('planSession floor: floorSets rounds of work sets, no max set', () => {
 });
 
 test('planSession test: one test set per movement in the canonical order, even with an empty state', () => {
-  const expected = EXERCISE_IDS.map((exercise) => ({ exercise, kind: 'test', targetReps: null }));
-  const reversed = settings({ exerciseOrder: [...EXERCISE_IDS].reverse() });
+  const expected = TEST_IDS.map((exercise) => ({ exercise, kind: 'test', targetReps: null }));
+  const reversed = settings({ program: { A: ['lhang', 'row'], B: ['dip'], C: ['pike'] } });
   assert.deepEqual(planSession(deepFreeze({}), reversed, 'test'), expected);
   assert.deepEqual(planSession(fullState(), reversed, 'test'), expected);
 });
 
-test('planSession throws for an untested movement and for an unknown type', () => {
-  const partial = deepFreeze({ pullup: entry('pullup') });
-  assert.throws(() => planSession(partial, settings(), 'normal'), Error);
-  assert.throws(() => planSession(partial, settings(), 'floor'), Error);
-  assert.throws(() => planSession({}, settings(), 'normal'), Error);
+test('planSession refuses an unknown type', () => {
   assert.throws(() => planSession(fullState(), settings(), 'warmup'), Error);
 });
 
 test('planVolumeBlock: two rounds at half the test result, floored, at least 1, untested skipped', () => {
-  const order = ['lhang', 'pushup', 'squat', 'dip', 'pullup'];
   const sets = deepFreeze([testSet('pullup', 9), testSet('dip', 1), testSet('pushup', 0), testSet('lhang', 40), testSet('pullup', 8)]);
-  const plan = planVolumeBlock(sets, settings({ exerciseOrder: order }));
+  const plan = planVolumeBlock(sets);
   const round = [
-    { exercise: 'lhang', kind: 'work', targetReps: 20 },
-    { exercise: 'pushup', kind: 'work', targetReps: 1 },
-    { exercise: 'dip', kind: 'work', targetReps: 1 },
     { exercise: 'pullup', kind: 'work', targetReps: 4 },
+    { exercise: 'dip', kind: 'work', targetReps: 1 },
+    { exercise: 'pushup', kind: 'work', targetReps: 1 },
+    { exercise: 'lhang', kind: 'work', targetReps: 20 },
   ];
   assert.deepEqual(plan, [...round, ...round]);
-  assert.deepEqual(planVolumeBlock([], settings()), []);
+  assert.deepEqual(planVolumeBlock([]), []);
 });
 
 test('planVolumeBlock ignores sets that are not test sets', () => {
-  const plan = planVolumeBlock(deepFreeze([testSet('dip', 7), work('pullup', 4, 4)]), settings());
+  const plan = planVolumeBlock(deepFreeze([testSet('dip', 7), work('pullup', 4, 4)]));
   assert.deepEqual(plan, [
     { exercise: 'dip', kind: 'work', targetReps: 3 },
     { exercise: 'dip', kind: 'work', targetReps: 3 },

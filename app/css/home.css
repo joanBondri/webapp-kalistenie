@@ -202,3 +202,77 @@
 .history-set p {
   overflow-wrap: anywhere;
 }
+
+.home .status:empty {
+  display: none;
+}
+
+/* The main button stays under the thumb whatever the height of the phone. */
+.home-sticky {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -4px;
+  padding: 10px 4px calc(env(safe-area-inset-bottom) + 4px);
+  background: var(--bg);
+}
+
+.home-variant {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #fff0a8;
+}
+
+.home-variant h2,
+.home-balance h2 {
+  margin: 0;
+}
+
+.home-accept {
+  color: var(--bg);
+  background: var(--fg);
+}
+
+.home-balance ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-balance li {
+  display: grid;
+  grid-template-columns: 1fr 72px 64px;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: 17px;
+}
+
+.home-balance strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-balance progress {
+  width: 100%;
+  height: 12px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--soft);
+  border: 2px solid var(--fg);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.home-balance progress::-webkit-progress-bar {
+  background: var(--soft);
+}
+
+.home-balance progress::-webkit-progress-value {
+  background: var(--fg);
+}
+
+/* Long movement names wrap instead of widening the page. */
+.home-table tbody th {
+  white-space: normal;
+}

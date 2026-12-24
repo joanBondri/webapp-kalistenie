@@ -1,7 +1,7 @@
 // What the history screen shows, as plain data and text. No DOM.
 
 import { currentMax } from './engine.js';
-import { EXERCISE_IDS } from './schema.js';
+import { EXERCISE_IDS, TEST_IDS } from './schema.js';
 import { exerciseName, exerciseShortName, formatAmount, isTimed } from './labels.js';
 
 // Newest first by start time. Sessions starting at the same time keep the reverse of their stored order.
@@ -31,9 +31,9 @@ export function formatGap(exercise, gap) {
 
 const DASH = '—';
 
-// One row per movement, fixed order: current max, first test max and the gap between them.
+// One row per movement of the test or done since, fixed order: current max, first test max and the gap between them.
 export function maxRows(state) {
-  return EXERCISE_IDS.map((id) => {
+  return EXERCISE_IDS.filter((id) => state[id] || TEST_IDS.includes(id)).map((id) => {
     const entry = state[id];
     if (!entry) return { exercise: id, name: exerciseShortName(id), current: DASH, first: DASH, gap: DASH };
     const current = currentMax(entry);

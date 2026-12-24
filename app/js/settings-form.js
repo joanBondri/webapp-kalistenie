@@ -139,18 +139,29 @@ export function withShownValue(settings, f, shown) {
   return next;
 }
 
-// Returns a new order with the movement at `index` moved by `delta` places (-1 up, +1 down).
-// A move past either end returns an unchanged copy.
-export function moveExercise(order, index, delta) {
-  const next = [...order];
-  const target = index + delta;
-  if (index < 0 || index >= next.length || target < 0 || target >= next.length) return next;
-  [next[index], next[target]] = [next[target], next[index]];
-  return next;
+// The movements that take part in the programme, in catalogue order.
+export function programExercises(settings) {
+  const used = new Set(Object.values(settings.program).flat());
+  return EXERCISE_IDS.filter((id) => used.has(id));
 }
 
-export function withOrder(settings, order) {
-  return { ...copySettings(settings), exerciseOrder: [...order] };
+// Returns new settings where the slot `index` of a session holds the movement `id`. A movement
+// already in that session changes places with it; null empties the slot; an index past the end adds one.
+export function withSlot(settings, day, index, id) {
+  const next = copySettings(settings);
+  const ids = next.program[day];
+  if (id === null) {
+    if (ids.length > 1) ids.splice(index, 1);
+    return next;
+  }
+  const other = ids.indexOf(id);
+  if (index >= ids.length) {
+    if (other < 0) ids.push(id);
+    return next;
+  }
+  if (other >= 0) ids[other] = ids[index];
+  ids[index] = id;
+  return next;
 }
 
 // The document to store when only the settings change: sessions and resume state stay as they are.

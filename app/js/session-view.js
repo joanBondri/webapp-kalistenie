@@ -2,7 +2,6 @@
 // Every function here is pure: the screen passes in the document parts and the current time.
 
 import { applySession, currentMax, rebuildState } from './engine.js';
-import { EXERCISE_IDS } from './schema.js';
 import { exerciseName, exerciseShortName, formatAmount, isTimed } from './labels.js';
 
 // Length of the get-ready countdown before a timed hold.
@@ -30,6 +29,7 @@ export function nextSetLabel(nextSet) {
   if (!nextSet) return 'Ensuite : le bilan';
   const name = exerciseName(nextSet.exercise);
   if (nextSet.setKind === 'test') return `Ensuite : test ${name}`;
+  if (nextSet.setKind === 'work' && nextSet.targetReps === null) return `Ensuite : ${name}`;
   if (nextSet.setKind === 'amrap') return `Ensuite : ${name}, ${isTimed(nextSet.exercise) ? 'tenue max' : 'série max'}`;
   return `Ensuite : ${name}, cible ${formatAmount(nextSet.exercise, nextSet.targetReps)}`;
 }
@@ -40,6 +40,30 @@ export function nextSetLabel(nextSet) {
 export function amrapTarget(steps, exercise, state) {
   const work = steps.find((step) => step.kind === 'set' && step.setKind === 'work' && step.exercise === exercise && step.targetReps !== null);
   return work ? work.targetReps : state[exercise]?.currentTarget ?? 0;
+}
+
+// What a max set must reach for the target to go up, and that next target.
+// `reachable` is false once a set of the day fell short: the target goes down whatever comes next.
+export function amrapGoal(step, steps, state, session) {
+  const target = amrapTarget(steps, step.exercise, state);
+  const { step: change, raiseMargin } = session.engineSnapshot.progression[step.exercise];
+  const missed = session.sets.some((set) => set.exercise === step.exercise && set.kind === 'work' && set.targetReps !== null && set.reps < set.targetReps);
+  return { target, goal: target + raiseMargin, nextTarget: target + change, reachable: !missed };
+}
+
+// The latest finished session with this movement: { startedAt, line }, line like "4 · 4 · 7 max"; or null.
+export function lastResult(sessions, exercise, currentId) {
+  let last = null;
+  for (const session of sessions) {
+    if (session.id === currentId || !session.sets.some((set) => set.exercise === exercise)) continue;
+    if (last === null || Date.parse(session.startedAt) >= Date.parse(last.startedAt)) last = session;
+  }
+  if (last === null) return null;
+  const line = last.sets
+    .filter((set) => set.exercise === exercise)
+    .map((set) => `${set.reps}${isTimed(exercise) ? ' s' : ''}${set.kind === 'work' ? '' : ' max'}`)
+    .join(' · ');
+  return { startedAt: last.startedAt, line };
 }
 
 // The value a set's entry starts at: the target, the number to beat, or the last known max.
@@ -148,9 +172,14 @@ export function targetStates(sessions, settings, state, session) {
   return { before: state, after: state };
 }
 
+// The movements of a session, in the order first done.
+export function sessionExercises(session) {
+  return [...new Set(session.sets.map((set) => set.exercise))];
+}
+
 // "Tractions : 4 → 5 reps", "Dips : 6 reps, inchangé", "Gainage : 20 s" (first test).
 export function targetPreview(before, after, order) {
-  const ids = [...order, ...EXERCISE_IDS.filter((id) => !order.includes(id))].filter((id) => after[id]);
+  const ids = order.filter((id) => after[id]);
   return ids.map((exercise) => {
     const next = after[exercise].currentTarget;
     const previous = before[exercise]?.currentTarget ?? null;

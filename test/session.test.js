@@ -107,6 +107,7 @@ test('a normal session end to end: rests between sets, none after the last', () 
     startedAt: iso(0),
     endedAt: null,
     type: 'normal',
+    day: null,
     status: 'in_progress',
     sets: [],
     feeling: null,
@@ -516,19 +517,19 @@ test('the engine snapshot is a deep copy of the settings', () => {
   const snapshot = structuredClone(sessionOf(doc).engineSnapshot);
   assert.deepEqual(snapshot, doc.settings);
   assert.notEqual(sessionOf(doc).engineSnapshot, doc.settings);
-  assert.notEqual(sessionOf(doc).engineSnapshot.exerciseOrder, doc.settings.exerciseOrder);
+  assert.notEqual(sessionOf(doc).engineSnapshot.program.A, doc.settings.program.A);
   assert.notEqual(sessionOf(doc).engineSnapshot.progression.pullup, doc.settings.progression.pullup);
 
   // Replacing the settings later leaves the snapshot alone.
-  const changed = { ...doc, settings: { ...doc.settings, restSeconds: 10, exerciseOrder: ['lhang', 'squat', 'pushup', 'dip', 'pullup'] } };
+  const changed = { ...doc, settings: { ...doc.settings, restSeconds: 10, program: { A: ['dip'], B: ['dip'], C: ['dip'] } } };
   assert.deepEqual(sessionOf(changed).engineSnapshot, snapshot);
 
   // Mutating the original settings object after the start does not reach the snapshot.
   const source = docWith();
   const started = startSession(source, { id: 's1', type: 'normal', plannedSets: NORMAL_PLAN, now: at(0) });
-  source.settings.exerciseOrder.reverse();
+  source.settings.program.A.reverse();
   source.settings.progression.dip.step = 7;
-  assert.deepEqual(sessionOf(started).engineSnapshot.exerciseOrder, ['pullup', 'dip', 'pushup', 'squat', 'lhang']);
+  assert.deepEqual(sessionOf(started).engineSnapshot.program.A, ['pullup', 'dip', 'row', 'squat', 'lhang']);
   assert.equal(sessionOf(started).engineSnapshot.progression.dip.step, 1);
 });
 

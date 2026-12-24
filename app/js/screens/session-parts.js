@@ -2,11 +2,23 @@
 
 import { EXERCISE_LABELS, exerciseName, exerciseShortName, formatAmount, isTimed } from '../labels.js';
 import * as flow from '../session.js';
-import { positionLabel, prefillFor, recapGroups, recapLine } from '../session-view.js';
-import { button, confirmDialog, h, stepper } from '../ui.js';
+import { amrapGoal, lastResult, nextSetLabel, positionLabel, recapGroups, recapLine } from '../session-view.js';
+import { button, confirmDialog, formatShortDate, h, stepper } from '../ui.js';
 
 // Records a set, after a confirmation when the value is 0 (a stray tap never records an untouched 0).
-export async function submitSet(ctx, reps, failNote = null) {
+// `untouched`: the value is the one the screen proposed. On a max set that is only the target, so
+// it is confirmed: recorded by habit, it would stop the target from ever going up.
+export async function submitSet(ctx, reps, failNote = null, { untouched = false } = {}) {
+  const { step } = ctx.current;
+  if (untouched && reps > 0 && step.setKind === 'amrap') {
+    const ok = await confirmDialog({
+      title: `Seulement ${formatAmount(step.exercise, reps)} ?`,
+      message: 'C’est ta cible, pas forcément ton max. Si tu as fait plus, corrige avec + avant de valider.',
+      confirmLabel: `Oui, ${formatAmount(step.exercise, reps)}`,
+      cancelLabel: 'Corriger',
+    });
+    if (!ok) return;
+  }
   if (reps === 0) {
     const ok = await confirmDialog({
       title: 'Enregistrer 0 ?',
@@ -25,15 +37,29 @@ export function setBrief(ctx) {
   const timed = isTimed(step.exercise);
   if (step.setKind === 'work') return [h('p', { class: 'session-target' }, `Cible : ${formatAmount(step.exercise, step.targetReps)}`)];
   if (step.setKind === 'amrap') {
-    const toBeat = prefillFor(step, ctx.app.doc.active.steps, ctx.app.state());
+    const { target, goal, nextTarget, reachable } = amrapGoal(step, ctx.app.doc.active.steps, ctx.app.state(), ctx.current.session);
     return [
       h('p', { class: 'session-lead' }, timed ? 'Tenue max : tiens le plus longtemps possible' : 'Série max : autant de reps propres que possible'),
-      h('p', { class: 'session-target' }, `À battre : ${formatAmount(step.exercise, toBeat)}`),
+      h('p', { class: 'session-target' }, `Objectif : ${formatAmount(step.exercise, goal)}`),
+      reachable ? h('p', { class: 'small-text muted' }, `À partir de ${goal}, ta cible passe de ${target} à ${nextTarget}.`) : null,
     ];
   }
+  const measuring = ctx.current.session.type !== 'test';
   return [
+    measuring ? h('p', { class: 'session-lead' }, 'Nouveau mouvement : fais ton max, il fixe ta cible.') : null,
     h('ul', { class: 'session-list criteria' }, EXERCISE_LABELS[step.exercise].criteria.map((line) => h('li', {}, line))),
-    h('p', { class: 'session-lead' }, timed ? 'Une seule tentative, tenue propre uniquement' : 'Une seule tentative, reps propres uniquement'),
+    measuring ? null : h('p', { class: 'session-lead' }, timed ? 'Une seule tentative, tenue propre uniquement' : 'Une seule tentative, reps propres uniquement'),
+  ];
+}
+
+// Under the entry: what was done last time, what comes next, and the way back from a mistake.
+export function setContext(ctx) {
+  const { app, current, act } = ctx;
+  const last = lastResult(app.doc.sessions, current.step.exercise, current.session.id);
+  return [
+    last ? h('p', { class: 'session-context' }, h('strong', {}, 'Dernière fois : '), `${last.line} (${formatShortDate(last.startedAt)})`) : null,
+    h('p', { class: 'session-context' }, nextSetLabel(current.nextSet)),
+    flow.canUndoSet(app.doc) ? button('Annuler la dernière série', () => act((doc, now) => flow.undoSet(doc, { now })), 'link') : null,
   ];
 }
 
@@ -45,7 +71,7 @@ export function setHeader(ctx) {
 
 function valueText(exercise, entry, withUnit) {
   const amount = withUnit ? formatAmount(exercise, entry.reps) : isTimed(exercise) ? `${entry.reps} s` : String(entry.reps);
-  return entry.kind === 'amrap' ? `${amount} max` : amount;
+  return entry.kind === 'amrap' || (entry.kind === 'test' && !withUnit) ? `${amount} max` : amount;
 }
 
 // The sets of the session by movement. When editable, each value is a button that opens a

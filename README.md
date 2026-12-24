@@ -6,12 +6,15 @@ Le dossier `app/` est le site publié tel quel : HTML, CSS et modules JavaScript
 
 ## Ce que fait l'appli
 
-Cinq mouvements au poids de corps : tractions, dips, pompes, squats, et un gainage à la barre (suspendu, jambes relevées, tenu sans bouger et compté en secondes).
+Trois séances au poids du corps, A, B et C, qui se suivent sans jour fixe. Sur une rotation, elles travaillent tout le corps, avec deux fois plus de tirage que de poussée. Les mouvements se choisissent dans Réglages, parmi une vingtaine.
 
-- **Séance 0** : un test guidé des cinq max, avec 5 minutes de repos entre deux tests. Les max donnent les cibles de départ.
+- **Séance 0** : un test guidé de cinq max (tractions, dips, pompes, squats, gainage à la barre), avec 5 minutes de repos entre deux tests. Les max donnent les cibles de départ.
+- **Nouveau mouvement** : il commence par une série max, qui fixe sa cible.
+- **Variantes** : quand un max atteint le seuil du mouvement, l'accueil propose la variante plus dure. Rien ne change sans accord.
+- **Équilibre** : l'accueil compte les séries des 7 derniers jours par zone du corps.
 - **Séance normale** : un circuit de plusieurs tours. Chaque mouvement se fait à sa cible, et le dernier tour est une série max.
 - **Séance plancher** : un seul tour à la cible, environ 10 minutes. Elle compte comme séance faite et ne change aucune cible.
-- **Chrono de repos** : il démarre tout seul après chaque série et reste juste si le téléphone est verrouillé. À la fin, la série suivante s'affiche d'elle-même, avec un signal sonore et un écran jaune quelques secondes. « +30 s » rallonge le repos, « Passer » l'écourte.
+- **Chrono de repos** : il démarre tout seul après chaque série et reste juste si le téléphone est verrouillé. À la fin, la série suivante s'affiche d'elle-même, avec un signal sonore et un écran jaune jusqu'au premier tap. « +30 s » rallonge le repos, « Passer » l'écourte.
 - **Signal sonore** : il passe par le son des médias, donc il s'entend en mode silencieux et téléphone verrouillé. Pendant un repos, l'écran verrouillé montre une lecture audio « Repos » avec le temps restant.
 - **Son coupé** : dans Réglages ou pendant un repos (« Couper le son »). L'appli ne lit alors plus aucun son, donc une musique lancée dans une autre appli continue. La fin du repos ne se voit plus qu'à l'écran.
 - **Historique** : toutes les séances, et pour chaque mouvement le max actuel comparé au premier test.
@@ -97,6 +100,10 @@ Le fichier `calisthenie-AAAA-MM-JJ.json` contient toutes les séances et tous le
 | `app/sw.js` | Service worker : cache de l'appli et mise à jour |
 | `tools/` | Serveur local, version du cache, source de l'icône |
 | `test/` | Tests unitaires |
+
+Un mouvement ou une variante s'ajoute dans `EXERCISES` (`schema.js`), avec ses textes dans `labels.js`. Il faut aussi une migration qui lui donne une progression dans les réglages déjà enregistrés.
+
+Quand une migration a lieu, le texte d'avant est gardé dans le stockage du téléphone sous `calisthenie.data.v<version>`.
 
 Les max et les cibles ne sont jamais enregistrés : ils sont recalculés à partir de l'historique des séances à chaque affichage. Supprimer une séance ou importer une sauvegarde les remet donc à jour tout seul.
 

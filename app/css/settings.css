@@ -66,42 +66,48 @@
   padding-left: 36px;
 }
 
-.settings .settings-order {
+.settings-fold {
+  border-bottom: 3px solid var(--fg);
+}
+
+.settings-fold > summary {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap);
+  font-size: 22px;
+  font-weight: 800;
+  cursor: pointer;
   list-style: none;
 }
 
-.settings .settings-order-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 4px 4px 12px;
-  border: 3px solid var(--fg);
-  border-radius: var(--radius);
+.settings-fold > summary::-webkit-details-marker {
+  display: none;
 }
 
-.settings .settings-order-rank {
-  flex: 0 0 auto;
-  min-width: 1.4em;
-  font-weight: 800;
+.settings-fold > summary::after {
+  content: "+";
+  font-size: 30px;
 }
 
-.settings .settings-order-name {
-  flex: 1;
-  min-width: 0;
-  font-weight: 700;
+.settings-fold[open] > summary::after {
+  content: "−";
 }
 
-.settings .settings-move {
-  flex: 0 0 var(--tap);
-  width: var(--tap);
+.settings-fold > .settings-group {
+  padding: 4px 0 20px;
+}
+
+.settings-select {
+  width: 100%;
   min-height: var(--tap);
-  padding: 0;
-  font-size: 26px;
+  padding: 8px 12px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--fg);
+  background: var(--bg);
+  border: 2px solid var(--fg);
+  border-radius: var(--radius);
 }
 
 .settings .settings-blocked {

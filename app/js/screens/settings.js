@@ -1,14 +1,14 @@
 import { eraseAll, exportData, importData, showResult } from '../data-actions.js';
-import { exerciseName } from '../labels.js';
-import { createDefaultSettings, EXERCISE_IDS } from '../schema.js';
+import { exerciseName, ZONE_LABELS } from '../labels.js';
+import { createDefaultSettings, DAYS, EXERCISE_IDS, EXERCISES, MAX_DAY_EXERCISES, ZONES } from '../schema.js';
 import {
   documentWithSettings,
   GENERAL_SECTIONS,
-  moveExercise,
+  programExercises,
   progressionFields,
   shownValue,
   storedValue,
-  withOrder,
+  withSlot,
   withShownValue,
 } from '../settings-form.js';
 import { button, confirmDialog, h, plural, stepper } from '../ui.js';
@@ -40,6 +40,56 @@ function createToast() {
   return { el, show };
 }
 
+// A part of the page, folded until it is needed. Its open state survives a redraw.
+const opened = new Set();
+function fold(title, ...children) {
+  const el = h('details', { class: 'settings-fold', open: opened.has(title) }, h('summary', {}, title), h('div', { class: 'settings-group' }, ...children));
+  el.addEventListener('toggle', () => (el.open ? opened.add(title) : opened.delete(title)));
+  return el;
+}
+
+// The movements of sessions A, B and C, each slot being a list to choose from.
+function programForm(app, save) {
+  const root = h('div', { class: 'settings-group' });
+  const picker = (day, index, current) => {
+    const count = app.doc.settings.program[day].length;
+    const select = h(
+      'select',
+      { class: 'settings-select', 'aria-label': current ? `Séance ${day}, mouvement ${index + 1}` : `Séance ${day}, ajouter un mouvement` },
+      current ? null : h('option', { value: '' }, '+ Ajouter'),
+      ZONES.map((zone) =>
+        h(
+          'optgroup',
+          { label: ZONE_LABELS[zone] },
+          EXERCISE_IDS.filter((id) => EXERCISES[id].zone === zone).map((id) => h('option', { value: id, selected: id === current }, exerciseName(id))),
+        ),
+      ),
+      current && count > 1 ? h('option', { value: '' }, 'Retirer') : null,
+    );
+    select.addEventListener('change', () => {
+      save(withSlot(app.doc.settings, day, index, select.value || null));
+      draw();
+    });
+    return select;
+  };
+  const draw = () => {
+    root.replaceChildren(
+      ...DAYS.map((day) => {
+        const ids = app.doc.settings.program[day];
+        return h(
+          'div',
+          { class: 'card settings-card' },
+          h('h3', {}, `Séance ${day}`),
+          ids.map((id, index) => picker(day, index, id)),
+          ids.length < MAX_DAY_EXERCISES ? picker(day, ids.length, null) : null,
+        );
+      }),
+    );
+  };
+  draw();
+  return root;
+}
+
 // Builds the form. `save(next)` stores new settings and says whether it worked.
 function engineForm(app, save) {
   const settings = app.doc.settings;
@@ -69,75 +119,21 @@ function engineForm(app, save) {
     );
   };
 
-  const orderList = h('ol', { class: 'settings-order' });
-  const drawOrder = (focus = null) => {
-    const order = app.doc.settings.exerciseOrder;
-    orderList.replaceChildren(
-      ...order.map((id, index) => {
-        const move = (delta) => () => {
-          const next = withOrder(app.doc.settings, moveExercise(app.doc.settings.exerciseOrder, index, delta));
-          if (save(next)) drawOrder({ id, delta });
-        };
-        const name = exerciseName(id);
-        const up = h(
-          'button',
-          { type: 'button', class: 'button settings-move', 'aria-label': `Monter ${name}`, disabled: index === 0, onclick: move(-1) },
-          '↑',
-        );
-        const down = h(
-          'button',
-          {
-            type: 'button',
-            class: 'button settings-move',
-            'aria-label': `Descendre ${name}`,
-            disabled: index === order.length - 1,
-            onclick: move(1),
-          },
-          '↓',
-        );
-        // Keep the focus on the moved movement, so that it can be moved again.
-        if (focus?.id === id) queueMicrotask(() => (focus.delta < 0 && !up.disabled ? up : down.disabled ? up : down).focus());
-        return h(
-          'li',
-          { class: 'settings-order-item' },
-          h('span', { class: 'settings-order-rank' }, `${index + 1}.`),
-          h('span', { class: 'settings-order-name' }, name),
-          up,
-          down,
-        );
-      }),
-    );
-  };
-  drawOrder();
-
   return [
-    h(
-      'div',
-      { class: 'settings-group' },
-      h('h2', {}, 'Paramètres'),
+    fold(
+      'Séries et repos',
       h('p', { class: 'muted small-text' }, 'Un changement compte à partir de ta prochaine séance. Les séances passées ne sont pas recalculées.'),
       button('Pourquoi ces réglages ?', () => app.navigate('method', { from: 'settings' }), 'link'),
+      ...GENERAL_SECTIONS.flatMap((section) => [h('h3', {}, section.title), ...section.fields.map((f) => numberField(f, f.label))]),
     ),
-    ...GENERAL_SECTIONS.map((section) =>
-      h('div', { class: 'settings-group' }, h('h2', {}, section.title), ...section.fields.map((f) => numberField(f, f.label))),
-    ),
-    h(
-      'div',
-      { class: 'settings-group' },
-      h('h2', {}, 'Ordre des mouvements'),
-      h('p', { class: 'muted small-text' }, 'Dans chaque tour, les mouvements s’enchaînent dans cet ordre.'),
-      orderList,
-    ),
-    h(
-      'div',
-      { class: 'settings-group' },
-      h('h2', {}, 'Progression'),
+    fold(
+      'Progression par mouvement',
       h(
         'p',
         { class: 'muted small-text' },
         'Après une séance, la cible monte du changement si ta série max la dépasse d’au moins la marge. Si tu rates une série, elle baisse du changement.',
       ),
-      ...EXERCISE_IDS.map((id) =>
+      ...programExercises(settings).map((id) =>
         h(
           'div',
           { class: 'card settings-card' },
@@ -178,7 +174,7 @@ export function render(app, params = {}) {
   const reset = async () => {
     const confirmed = await confirmDialog({
       title: 'Rétablir les réglages par défaut ?',
-      message: 'Les paramètres, l’ordre et la progression reprennent leur valeur de départ. Le son et tes séances ne bougent pas.',
+      message: 'Les séances A, B et C, les séries, les repos et la progression reprennent leur valeur de départ. Le son et tes séances ne bougent pas.',
       confirmLabel: 'Rétablir',
     });
     if (!confirmed) return;
@@ -192,6 +188,7 @@ export function render(app, params = {}) {
     // An import or an erase replaces the settings: draw the form again with the new values.
     if (app.doc !== before) {
       redraw({ result });
+      window.scrollTo(0, 0);
       return;
     }
     count.textContent = countLabel(app.doc);
@@ -241,7 +238,7 @@ export function render(app, params = {}) {
   const soundTest = button('Tester le son', testSound);
   soundTest.disabled = !soundOn;
 
-  // Most used first: the backup, then the re-test, then the engine settings that are rarely touched.
+  // Most used first; what destroys something comes last.
   screen = h(
     'section',
     { class: 'screen settings' },
@@ -250,38 +247,35 @@ export function render(app, params = {}) {
     h(
       'div',
       { class: 'settings-group' },
+      h('h2', {}, 'Son'),
+      h('label', { class: 'settings-switch-row' }, h('span', {}, 'Son pendant la séance'), soundSwitch),
+      soundHelp,
+      soundTest,
+      soundStatus,
+    ),
+    h(
+      'div',
+      { class: 'settings-group' },
       h('h2', {}, 'Sauvegarde'),
       count,
       h('p', { class: 'muted small-text' }, 'L’export est ta seule sauvegarde : range le fichier dans Fichiers ou iCloud.'),
       status,
       details,
-      h(
-        'div',
-        { class: 'actions' },
-        button('Exporter mes données', run(exportData), 'primary'),
-        button('Importer une sauvegarde', run(importData)),
-        button('Tout effacer', run(eraseAll), 'danger'),
-      ),
+      h('div', { class: 'actions' }, button('Exporter mes données', run(exportData), 'primary'), button('Importer une sauvegarde', run(importData))),
     ),
-    h(
-      'div',
-      { class: 'settings-group' },
-      h('h2', {}, 'Refaire un test'),
-      h('p', { class: 'muted small-text' }, 'Mêmes étapes que le premier test. Tes nouveaux max deviennent la base des cibles.'),
-      active ? h('p', { class: 'small-text settings-blocked' }, 'Une séance est en cours : termine-la d’abord.') : null,
-      h('div', { class: 'actions' }, retest),
-    ),
-    h(
-      'div',
-      { class: 'settings-group' },
-      h('h2', {}, 'Signal sonore'),
-      h('label', { class: 'settings-switch-row' }, h('span', {}, 'Son pendant la séance'), soundSwitch),
-      soundHelp,
-      h('div', { class: 'actions' }, soundTest),
-      soundStatus,
+    fold(
+      'Mes séances A, B et C',
+      h('p', { class: 'muted small-text' }, 'Touche un mouvement pour le remplacer. Choisir un mouvement déjà présent échange leurs places. Un nouveau mouvement commence par une série max.'),
+      programForm(app, save),
     ),
     ...engineForm(app, save),
-    h('div', { class: 'actions' }, button('Rétablir les réglages par défaut', reset)),
+    fold(
+      'Refaire un test',
+      h('p', { class: 'muted small-text' }, 'Mêmes cinq mouvements que le premier test. Tes nouveaux max deviennent la base de leurs cibles.'),
+      active ? h('p', { class: 'small-text settings-blocked' }, 'Une séance est en cours : termine-la d’abord.') : null,
+      retest,
+    ),
+    fold('Remettre à zéro', button('Rétablir les réglages par défaut', reset), button('Tout effacer', run(eraseAll), 'danger')),
     h('p', { class: 'version', 'data-version': true }, app.versionLabel()),
     toast.el,
   );

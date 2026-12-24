@@ -5,6 +5,7 @@ import {
   EXERCISES,
   EXERCISE_IDS,
   SCHEMA_VERSION,
+  TEST_IDS,
   copySettings,
   createDefaultSettings,
   createEmptyDocument,
@@ -14,10 +15,10 @@ import {
 } from '../app/js/schema.js';
 import { makeActive, makeDocument, makeSession, makeSet, makeV1Settings } from './helpers.js';
 
-test('the five movements, with the hang hold counted in seconds', () => {
-  assert.deepEqual(EXERCISE_IDS, ['pullup', 'dip', 'pushup', 'squat', 'lhang']);
+test('the five movements of the test, with the hang hold counted in seconds', () => {
+  assert.deepEqual(TEST_IDS, ['pullup', 'dip', 'pushup', 'squat', 'lhang']);
   assert.deepEqual(
-    EXERCISE_IDS.map((id) => EXERCISES[id].unit),
+    TEST_IDS.map((id) => EXERCISES[id].unit),
     ['reps', 'reps', 'reps', 'reps', 'seconds'],
   );
 });
@@ -25,36 +26,24 @@ test('the five movements, with the hang hold counted in seconds', () => {
 test('the empty document is valid and uses the default settings', () => {
   const result = validateDocument(createEmptyDocument());
   assert.equal(result.ok, true);
-  assert.deepEqual(result.doc.settings, {
-    startFraction: 0.6,
-    setsPerExercise: 3,
-    restSeconds: 90,
-    testRestSeconds: 300,
-    floorSets: 1,
-    exerciseOrder: ['pullup', 'dip', 'pushup', 'squat', 'lhang'],
-    progression: {
-      pullup: { step: 1, raiseMargin: 3 },
-      dip: { step: 1, raiseMargin: 3 },
-      pushup: { step: 1, raiseMargin: 3 },
-      squat: { step: 2, raiseMargin: 10 },
-      lhang: { step: 2, raiseMargin: 8 },
-    },
-  });
+  assert.deepEqual(result.doc.settings, createDefaultSettings());
+  const { pullup, squat, lhang } = result.doc.settings.progression;
+  assert.deepEqual([pullup, squat, lhang], [{ step: 1, raiseMargin: 3 }, { step: 2, raiseMargin: 10 }, { step: 2, raiseMargin: 8 }]);
   assert.deepEqual(result.doc.sessions, []);
   assert.equal(result.doc.active, null);
 });
 
 test('default settings and settings copies share nothing', () => {
   const a = createDefaultSettings();
-  a.exerciseOrder.reverse();
+  a.program.A.reverse();
   a.progression.pullup.step = 5;
-  assert.deepEqual(createDefaultSettings().exerciseOrder, ['pullup', 'dip', 'pushup', 'squat', 'lhang']);
+  assert.deepEqual(createDefaultSettings().program.A, ['pullup', 'dip', 'row', 'squat', 'lhang']);
   assert.equal(createDefaultSettings().progression.pullup.step, 1);
 
   const original = createDefaultSettings();
   const copy = copySettings(original);
   assert.deepEqual(copy, original);
-  copy.exerciseOrder.reverse();
+  copy.program.A.reverse();
   copy.progression.squat.step = 9;
   assert.deepEqual(original, createDefaultSettings());
 });
@@ -124,8 +113,13 @@ test('each invalid value is reported with its location', () => {
     [(d) => (d.settings.restSeconds = '90'), 'settings.restSeconds'],
     [(d) => (d.settings.testRestSeconds = -1), 'settings.testRestSeconds'],
     [(d) => delete d.settings.floorSets, 'settings.floorSets'],
-    [(d) => (d.settings.exerciseOrder = ['pullup', 'dip', 'pushup']), 'settings.exerciseOrder'],
-    [(d) => (d.settings.exerciseOrder = ['pullup', 'dip', 'dip', 'squat', 'lhang']), 'settings.exerciseOrder'],
+    [(d) => (d.settings.program = null), 'settings.program'],
+    [(d) => (d.settings.program.A = []), 'settings.program.A'],
+    [(d) => (d.settings.program.B = ['dip', 'dip']), 'settings.program.B'],
+    [(d) => (d.settings.program.C = ['plank']), 'settings.program.C'],
+    [(d) => (d.lastExportAt = 'hier'), 'lastExportAt'],
+    [(d) => (d.snoozed = { dip: -1 }), 'snoozed.dip'],
+    [(d) => (d.sessions[0].day = 'D'), 'sessions[1].day'],
     [(d) => (d.settings.progression = null), 'settings.progression'],
     [(d) => delete d.settings.progression.lhang, 'settings.progression.lhang'],
     [(d) => (d.settings.progression.pullup.step = 0), 'settings.progression.pullup.step'],
@@ -233,20 +227,12 @@ test('a version 1 document is migrated to the current shape', () => {
   assert.equal(result.ok, true, JSON.stringify(result.errors));
   assert.equal(result.migrated, true);
   assert.equal(result.doc.schemaVersion, SCHEMA_VERSION);
+  const defaults = createDefaultSettings();
+  const legacy = { step: 2, raiseMargin: 4 };
   assert.deepEqual(result.doc.settings, {
-    startFraction: 0.6,
-    setsPerExercise: 3,
+    ...defaults,
     restSeconds: 75,
-    testRestSeconds: 300,
-    floorSets: 1,
-    exerciseOrder: ['dip', 'pullup', 'pushup', 'squat', 'lhang'],
-    progression: {
-      pullup: { step: 2, raiseMargin: 4 },
-      dip: { step: 2, raiseMargin: 4 },
-      pushup: { step: 2, raiseMargin: 4 },
-      squat: { step: 2, raiseMargin: 10 },
-      lhang: { step: 2, raiseMargin: 8 },
-    },
+    progression: { ...defaults.progression, pullup: legacy, dip: legacy, pushup: legacy },
   });
   assert.deepEqual(result.doc.sessions[0].engineSnapshot.progression.pullup, { step: 1, raiseMargin: 3 });
   assert.deepEqual(result.doc.sessions[0].sets, v1.sessions[0].sets);

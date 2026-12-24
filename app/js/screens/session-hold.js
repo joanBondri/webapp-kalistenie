@@ -3,9 +3,9 @@
 // The chrono lives in memory only; every time is a difference of Date.now() values.
 
 import { exerciseName, formatAmount } from '../labels.js';
-import { heldSeconds, holdEvents, holdPhase, prefillFor } from '../session-view.js';
+import { amrapGoal, heldSeconds, holdEvents, holdPhase, prefillFor } from '../session-view.js';
 import { button, h, stepper } from '../ui.js';
-import { setBrief, setHeader, submitSet } from './session-parts.js';
+import { setBrief, setContext, setHeader, submitSet } from './session-parts.js';
 
 export function timedSetView(ctx) {
   ctx.local.hold ??= { phase: 'start' };
@@ -14,10 +14,11 @@ export function timedSetView(ctx) {
   return startView(ctx);
 }
 
-// Seconds to reach (work) or to beat (amrap); null for a test.
+// Seconds to reach: the target, or on a max set what makes the target go up; null for a test.
 function targetOf(ctx) {
   const { step } = ctx.current;
   if (step.setKind === 'test') return null;
+  if (step.setKind === 'amrap') return amrapGoal(step, ctx.app.doc.active.steps, ctx.app.state(), ctx.current.session).goal;
   return prefillFor(step, ctx.app.doc.active.steps, ctx.app.state());
 }
 
@@ -36,7 +37,7 @@ function toEntry(ctx, value, { byItself = false } = {}) {
 // Second line of the lock-screen card during a hold.
 function holdSubtitle(step, target) {
   if (step.setKind === 'work') return `Cible : ${formatAmount(step.exercise, target)}`;
-  if (step.setKind === 'amrap') return `À battre : ${formatAmount(step.exercise, target)}`;
+  if (step.setKind === 'amrap') return `Objectif : ${formatAmount(step.exercise, target)}`;
   return 'Test : tiens le plus longtemps possible';
 }
 
@@ -47,13 +48,14 @@ function startView(ctx) {
     step.setKind === 'work'
       ? button(`Valider ${formatAmount(step.exercise, target)} sans chrono`, () => submitSet(ctx, target))
       : button('Saisir à la main', () => {
-          ctx.local.hold = { phase: 'entry', value: prefillFor(step, ctx.app.doc.active.steps, ctx.app.state()), reached: false, byItself: false };
+          ctx.local.hold = { phase: 'entry', value: prefillFor(step, ctx.app.doc.active.steps, ctx.app.state()), reached: false, byItself: false, proposed: true };
           ctx.redraw();
         });
   return {
     nodes: [
       ...setHeader(ctx),
-      ...setBrief(ctx),
+      ...setBrief(ctx).filter(Boolean),
+      ...setContext(ctx).filter(Boolean),
       h('div', { class: 'spacer' }),
       ctx.errorLine,
       h('div', { class: 'actions' }, secondary, button('Démarrer le chrono', () => startChrono(ctx), 'primary')),
@@ -118,7 +120,7 @@ function runningView(ctx) {
 
   let lead;
   if (step.setKind === 'work') lead = `Cible : ${formatAmount(step.exercise, target)}`;
-  else if (step.setKind === 'amrap') lead = status.targetReached ? `Cible battue : ${formatAmount(step.exercise, target)}` : `À battre : ${formatAmount(step.exercise, target)}`;
+  else if (step.setKind === 'amrap') lead = status.targetReached ? `Objectif atteint : ${formatAmount(step.exercise, target)}` : `Objectif : ${formatAmount(step.exercise, target)}`;
   else lead = 'Tiens le plus longtemps possible';
   return {
     tick,
@@ -139,13 +141,14 @@ function runningView(ctx) {
 
 function entryView(ctx) {
   const hold = ctx.local.hold;
-  const count = stepper({ value: hold.value, min: 0, max: 999, label: 'Secondes tenues', suffix: 's' });
+  let untouched = hold.proposed === true;
+  const count = stepper({ value: hold.value, min: 0, max: 999, label: 'Secondes tenues', suffix: 's', onChange: () => (untouched = false) });
   return {
     alert: hold.reached,
     keepSound: hold.byItself,
     nodes: [
       ...setHeader(ctx),
-      h('p', { class: 'session-target' }, hold.reached ? 'Cible atteinte !' : 'Temps tenu'),
+      h('p', { class: 'session-target' }, hold.reached ? (ctx.current.step.setKind === 'amrap' ? 'Objectif atteint !' : 'Cible atteinte !') : 'Temps tenu'),
       h('p', { class: 'small-text muted' }, 'Ajuste si besoin : le temps de revenir au téléphone compte aussi.'),
       count.element,
       h('div', { class: 'spacer' }),
@@ -154,7 +157,7 @@ function entryView(ctx) {
         'div',
         { class: 'actions' },
         button('Recommencer le chrono', () => startChrono(ctx)),
-        button('Valider', () => submitSet(ctx, count.getValue()), 'primary'),
+        button('Valider', () => submitSet(ctx, count.getValue(), null, { untouched }), 'primary'),
       ),
     ],
   };

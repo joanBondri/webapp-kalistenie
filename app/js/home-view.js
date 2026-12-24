@@ -31,6 +31,16 @@ export function lastDoneSession(sessions) {
   return last;
 }
 
+const BACKUP_DAYS = 30;
+const SESSIONS_BEFORE_BACKUP = 3;
+
+// A line when the backup, the only copy of the data, is missing or old; null otherwise.
+export function backupReminder(doc, now) {
+  if (doc.lastExportAt === null) return doc.sessions.length >= SESSIONS_BEFORE_BACKUP ? 'Tes données ne sont pas sauvegardées' : null;
+  const days = daysBetween(new Date(doc.lastExportAt), now);
+  return days > BACKUP_DAYS ? `Dernière sauvegarde il y a ${days}${NBSP}jours` : null;
+}
+
 // "1 min 30", "2 min", "45 s", with non-breaking spaces.
 export function formatRest(seconds) {
   const minutes = Math.floor(seconds / 60);
@@ -48,16 +58,15 @@ export function sessionShape(settings) {
   return `${rounds} · ${rest}`;
 }
 
-// One row per movement of the next session, in the order of the round: target and current max.
-export function nextSessionRows(state, settings) {
-  return settings.exerciseOrder
-    .filter((id) => state[id])
-    .map((id) => ({
-      exercise: id,
-      name: exerciseName(id),
-      target: formatAmount(id, state[id].currentTarget),
-      max: formatAmount(id, currentMax(state[id])),
-    }));
+// One row per movement of a session of the programme, in order: target and current max. A movement
+// never done yet has neither.
+export function nextSessionRows(state, settings, day) {
+  return settings.program[day].map((id) => ({
+    exercise: id,
+    name: exerciseName(id),
+    target: state[id] ? formatAmount(id, state[id].currentTarget) : 'à fixer',
+    max: state[id] ? formatAmount(id, currentMax(state[id])) : '—',
+  }));
 }
 
 // Where the active session stands, from session.getCurrent(): "Série 4 sur 15", "Repos avant la série 5 sur 15"…

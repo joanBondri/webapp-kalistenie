@@ -17,6 +17,7 @@ import {
   recapGroups,
   recapLine,
   restEvents,
+  sessionExercises,
   targetPreview,
   targetStates,
   volumePlanLines,
@@ -160,6 +161,7 @@ test('volumePlanLines gives one line per movement', () => {
 
 test('targetPreview of a normal session follows the results', () => {
   let doc = testedDoc(MAXES);
+  doc.settings.program.A = ['pullup', 'dip', 'pushup', 'squat', 'lhang'];
   const state = rebuildState(doc.sessions, doc.settings);
   doc = flow.startSession(doc, { id: 'n', type: 'normal', plannedSets: planSession(state, doc.settings, 'normal'), now: at(1000) });
   let s = 1001;
@@ -172,7 +174,7 @@ test('targetPreview of a normal session follows the results', () => {
   }
   const session = flow.getCurrent(doc).session;
   let { before, after } = targetStates(doc.sessions, doc.settings, state, session);
-  let rows = targetPreview(before, after, session.engineSnapshot.exerciseOrder);
+  let rows = targetPreview(before, after, sessionExercises(session));
   assert.deepEqual(rows.map((row) => row.text), [
     'Tractions : 4 → 5 reps',
     'Dips : 6 reps, inchangé',
@@ -184,7 +186,7 @@ test('targetPreview of a normal session follows the results', () => {
   const index = session.sets.findIndex((set) => set.exercise === 'dip');
   doc = flow.correctSet(doc, { index, reps: 2 });
   ({ before, after } = targetStates(doc.sessions, doc.settings, state, flow.getCurrent(doc).session));
-  rows = targetPreview(before, after, session.engineSnapshot.exerciseOrder);
+  rows = targetPreview(before, after, sessionExercises(session));
   assert.equal(rows[1].text, 'Dips : 6 → 5 reps');
   // What the preview shows is what the history gives once saved.
   doc = flow.finishSession(doc, { now: at(5000) });
@@ -205,7 +207,7 @@ test('targetPreview of a test compares with the history before it; floor changes
   const state = rebuildState(doc.sessions, doc.settings);
   const floor = makeSession({ id: 'f', type: 'floor', status: 'in_progress' });
   const { before, after } = targetStates(doc.sessions, doc.settings, state, floor);
-  assert.ok(targetPreview(before, after, doc.settings.exerciseOrder).every((row) => row.text.endsWith('inchangé')));
+  assert.ok(targetPreview(before, after, ['pullup', 'dip']).every((row) => row.text.endsWith('inchangé')));
 });
 
 // Plays a test up to its summary and returns the preview rows.
@@ -224,5 +226,5 @@ function testStatesFor(doc, maxes = MAXES) {
   const current = flow.getCurrent(next);
   const state = rebuildState(next.sessions, next.settings);
   const { before, after } = targetStates(next.sessions, next.settings, state, current.session);
-  return targetPreview(before, after, current.session.engineSnapshot.exerciseOrder);
+  return targetPreview(before, after, sessionExercises(current.session));
 }

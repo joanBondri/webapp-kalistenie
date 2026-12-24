@@ -1,5 +1,5 @@
 import { formatDuration, maxRows, sessionSummary, setRows, sortNewestFirst } from '../history-view.js';
-import { SESSION_STATUS_LABELS, SESSION_TYPE_LABELS, SET_KIND_LABELS } from '../labels.js';
+import { SESSION_STATUS_LABELS, SET_KIND_LABELS, sessionTitle } from '../labels.js';
 import { deleteSession } from '../session.js';
 import { button, confirmDialog, formatDate, formatShortDate, h } from '../ui.js';
 
@@ -17,7 +17,7 @@ function maxTable(state) {
         {},
         h('th', { scope: 'col' }, 'Mouvement'),
         h('th', { scope: 'col' }, 'Actuel'),
-        h('th', { scope: 'col' }, '1er test'),
+        h('th', { scope: 'col' }, 'Début'),
         h('th', { scope: 'col' }, 'Écart'),
       ),
     ),
@@ -32,7 +32,7 @@ function maxTable(state) {
 }
 
 function sessionRow(app, session) {
-  const title = [formatShortDate(session.startedAt), SESSION_TYPE_LABELS[session.type]].join(' · ');
+  const title = [formatShortDate(session.startedAt), sessionTitle(session)].join(' · ');
   const summary = sessionSummary(session);
   return h(
     'li',
@@ -113,7 +113,7 @@ function detailView(app, session) {
     'section',
     { class: 'screen history' },
     h('div', { class: 'topbar' }, button('← Historique', () => app.navigate('history'), 'small')),
-    h('h1', {}, SESSION_TYPE_LABELS[session.type]),
+    h('h1', {}, sessionTitle(session)),
     h('div', { class: 'history-facts' }, facts.map((fact) => h('p', {}, fact))),
     session.note ? h('p', { class: 'history-note' }, h('strong', {}, 'Note : '), session.note) : null,
     h('h2', {}, 'Séries'),

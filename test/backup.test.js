@@ -83,7 +83,7 @@ test('a backup from schema version 1 is migrated on import', () => {
   assert.equal(result.ok, true);
   assert.equal(result.doc.schemaVersion, SCHEMA_VERSION);
   assert.equal(result.summary.sessionCount, 1);
-  assert.deepEqual(result.doc.settings.exerciseOrder, ['pullup', 'dip', 'pushup', 'squat', 'lhang']);
+  assert.deepEqual(Object.keys(result.doc.settings.program), ['A', 'B', 'C']);
 });
 
 test('the file name uses the local date', () => {

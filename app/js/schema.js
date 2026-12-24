@@ -2,19 +2,47 @@
 // Pure functions only: no storage, no DOM.
 
 export const APP_ID = 'calisthenie';
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
-// Every movement the app knows, in the order the tests are taken.
-// `unit` says what a set's `reps` and `targetReps` count for that movement:
-// repetitions, or seconds held for a timed hold.
+// Every movement the app knows. A harder variant is a movement of its own, with its own max and
+// target, so the engine needs no notion of variant.
+//   unit   what a set's `reps` and `targetReps` count: repetitions, or seconds held
+//   zone   the part of the body it trains, for the weekly balance
+//   next   the harder variant to suggest once the max reaches `nextAt`
+//   ramp   number of first sessions done with one set fewer, to let the elbows adapt
+//   step, raiseMargin   default progression
+const reps = (zone, extra = {}) => Object.freeze({ unit: 'reps', zone, step: 1, raiseMargin: 3, ...extra });
 export const EXERCISES = Object.freeze({
-  pullup: Object.freeze({ unit: 'reps' }),
-  dip: Object.freeze({ unit: 'reps' }),
-  pushup: Object.freeze({ unit: 'reps' }),
-  squat: Object.freeze({ unit: 'reps' }),
-  lhang: Object.freeze({ unit: 'seconds' }),
+  pullup: reps('pull', { next: 'archerpullup', nextAt: 15 }),
+  dip: reps('push', { next: 'slowdip', nextAt: 20 }),
+  pushup: reps('push', { next: 'declinepushup', nextAt: 20 }),
+  squat: reps('quads', { step: 2, raiseMargin: 10, next: 'bulgarian', nextAt: 25 }),
+  lhang: Object.freeze({ unit: 'seconds', zone: 'core', step: 2, raiseMargin: 8, next: 'legraise', nextAt: 40 }),
+  negpullup: reps('pull', { next: 'pullup', nextAt: 8 }),
+  chinup: reps('pull'),
+  archerpullup: reps('pull'),
+  row: reps('pull', { ramp: 6, next: 'elevatedrow', nextAt: 15 }),
+  elevatedrow: reps('pull'),
+  slowdip: reps('push'),
+  declinepushup: reps('push', { next: 'archerpushup', nextAt: 20 }),
+  archerpushup: reps('push'),
+  pike: reps('push', { next: 'elevatedpike', nextAt: 15 }),
+  elevatedpike: reps('push'),
+  bulgarian: reps('quads', { next: 'pistol', nextAt: 20 }),
+  pistol: reps('quads'),
+  bridge: reps('posterior', { step: 2, raiseMargin: 6, next: 'singlebridge', nextAt: 25 }),
+  singlebridge: reps('posterior'),
+  legraise: reps('core', { next: 'toestobar', nextAt: 15 }),
+  toestobar: reps('core'),
 });
 export const EXERCISE_IDS = Object.freeze(Object.keys(EXERCISES));
+// The movements of the guided test, in the order they are taken. They stay the same whatever the
+// programme, so that maxes can be compared over the years. The others are measured by a max set
+// the first time they come up.
+export const TEST_IDS = Object.freeze(['pullup', 'dip', 'pushup', 'squat', 'lhang']);
+export const ZONES = Object.freeze(['pull', 'push', 'quads', 'posterior', 'core']);
+export const DAYS = Object.freeze(['A', 'B', 'C']);
+export const MAX_DAY_EXERCISES = 8;
 
 export const SESSION_TYPES = Object.freeze(['test', 'normal', 'floor']);
 export const SESSION_STATUSES = Object.freeze(['in_progress', 'done', 'abandoned']);
@@ -28,14 +56,13 @@ export function createDefaultSettings() {
     restSeconds: 90,
     testRestSeconds: 300,
     floorSets: 1,
-    exerciseOrder: [...EXERCISE_IDS],
-    progression: {
-      pullup: { step: 1, raiseMargin: 3 },
-      dip: { step: 1, raiseMargin: 3 },
-      pushup: { step: 1, raiseMargin: 3 },
-      squat: { step: 2, raiseMargin: 10 },
-      lhang: { step: 2, raiseMargin: 8 },
+    // Pulling comes up twice in every session and pushing once, on purpose.
+    program: {
+      A: ['pullup', 'dip', 'row', 'squat', 'lhang'],
+      B: ['chinup', 'pushup', 'row', 'bridge', 'squat'],
+      C: ['pullup', 'pike', 'row', 'bridge', 'lhang'],
     },
+    progression: Object.fromEntries(EXERCISE_IDS.map((id) => [id, { step: EXERCISES[id].step, raiseMargin: EXERCISES[id].raiseMargin }])),
   };
 }
 
@@ -43,7 +70,7 @@ export function createDefaultSettings() {
 export function copySettings(settings) {
   return {
     ...settings,
-    exerciseOrder: [...settings.exerciseOrder],
+    program: Object.fromEntries(Object.entries(settings.program).map(([day, ids]) => [day, [...ids]])),
     progression: Object.fromEntries(Object.entries(settings.progression).map(([id, entry]) => [id, { ...entry }])),
   };
 }
@@ -54,6 +81,8 @@ export function createEmptyDocument() {
     schemaVersion: SCHEMA_VERSION,
     settings: createDefaultSettings(),
     soundOn: true,
+    lastExportAt: null,
+    snoozed: {},
     sessions: [],
     active: null,
   };
@@ -101,6 +130,25 @@ function sessionV1toV2(session) {
   };
 }
 
+function settingsV2toV3(settings) {
+  if (!isObject(settings)) return settings;
+  const { exerciseOrder, ...kept } = settings;
+  const added = Object.fromEntries(
+    ['negpullup', 'chinup', 'archerpullup', 'row', 'elevatedrow', 'slowdip', 'declinepushup', 'archerpushup', 'pike', 'elevatedpike', 'bulgarian', 'pistol', 'singlebridge', 'legraise', 'toestobar'].map(
+      (id) => [id, { step: 1, raiseMargin: 3 }],
+    ),
+  );
+  return {
+    ...kept,
+    program: {
+      A: ['pullup', 'dip', 'row', 'squat', 'lhang'],
+      B: ['chinup', 'pushup', 'row', 'bridge', 'squat'],
+      C: ['pullup', 'pike', 'row', 'bridge', 'lhang'],
+    },
+    progression: isObject(settings.progression) ? { ...added, bridge: { step: 2, raiseMargin: 6 }, ...settings.progression } : settings.progression,
+  };
+}
+
 // One entry per schema version: MIGRATIONS[n] upgrades a document from n to n + 1.
 const MIGRATIONS = {
   // v2 adds squats and the timed hang hold, a step and margin per movement, and the resume state.
@@ -109,6 +157,14 @@ const MIGRATIONS = {
     settings: settingsV1toV2(doc.settings),
     sessions: Array.isArray(doc.sessions) ? doc.sessions.map(sessionV1toV2) : doc.sessions,
     active: null,
+  }),
+  // v3 replaces the single circuit by three sessions in rotation, chosen from more movements.
+  2: (doc) => ({
+    ...doc,
+    settings: settingsV2toV3(doc.settings),
+    sessions: Array.isArray(doc.sessions)
+      ? doc.sessions.map((session) => (isObject(session) ? { ...session, day: null, engineSnapshot: settingsV2toV3(session.engineSnapshot) } : session))
+      : doc.sessions,
   }),
 };
 
@@ -150,6 +206,26 @@ function checkProgression(value, where, errors) {
   return out;
 }
 
+function checkProgram(value, where, errors) {
+  if (!isObject(value)) {
+    errors.push(`${where} : objet attendu`);
+    return null;
+  }
+  const out = {};
+  for (const day of DAYS) {
+    const ids = value[day];
+    const ok =
+      Array.isArray(ids) &&
+      ids.length >= 1 &&
+      ids.length <= MAX_DAY_EXERCISES &&
+      new Set(ids).size === ids.length &&
+      ids.every((id) => EXERCISE_IDS.includes(id));
+    if (!ok) errors.push(`${where}.${day} : 1 à ${MAX_DAY_EXERCISES} mouvements différents attendus`);
+    out[day] = Array.isArray(ids) ? [...ids] : ids;
+  }
+  return out;
+}
+
 function checkSettings(value, where, errors) {
   if (!isObject(value)) {
     errors.push(`${where} : objet attendu`);
@@ -163,13 +239,7 @@ function checkSettings(value, where, errors) {
     floorSets: numberAt(value, 'floorSets', where, errors, intBetween(1, 10), 'entier de 1 à 10 attendu'),
   };
 
-  const order = value.exerciseOrder;
-  const isPermutation =
-    Array.isArray(order) && order.length === EXERCISE_IDS.length && EXERCISE_IDS.every((id) => order.includes(id));
-  if (!isPermutation) {
-    errors.push(`${where}.exerciseOrder : les ${EXERCISE_IDS.length} mouvements, une fois chacun`);
-  }
-  out.exerciseOrder = Array.isArray(order) ? [...order] : order;
+  out.program = checkProgram(value.program, `${where}.program`, errors);
   out.progression = checkProgression(value.progression, `${where}.progression`, errors);
   return out;
 }
@@ -223,6 +293,7 @@ function checkSession(value, where, errors) {
   const feeling = value.feeling ?? null;
   const note = value.note ?? null;
   const bodyweightKg = value.bodyweightKg ?? null;
+  const day = value.day ?? null;
 
   if (typeof value.id !== 'string' || value.id === '') errors.push(`${where}.id : identifiant attendu`);
   if (!isIsoDate(value.startedAt)) errors.push(`${where}.startedAt : date attendue`);
@@ -237,6 +308,8 @@ function checkSession(value, where, errors) {
     errors.push(`${where}.bodyweightKg : nombre ou vide attendu`);
   }
 
+  if (day !== null && !DAYS.includes(day)) errors.push(`${where}.day : A, B, C ou vide attendu`);
+
   let sets = [];
   if (!Array.isArray(value.sets)) {
     errors.push(`${where}.sets : liste attendue`);
@@ -250,6 +323,7 @@ function checkSession(value, where, errors) {
     startedAt: value.startedAt,
     endedAt,
     type: value.type,
+    day,
     status: value.status,
     sets,
     feeling,
@@ -322,6 +396,17 @@ export function validateDocument(value) {
   // Documents written before this choice existed have the sound on.
   const soundOn = value.soundOn ?? true;
   if (typeof soundOn !== 'boolean') errors.push('soundOn : vrai ou faux attendu');
+  const lastExportAt = value.lastExportAt ?? null;
+  if (lastExportAt !== null && !isIsoDate(lastExportAt)) errors.push('lastExportAt : date ou vide attendu');
+  // Variants turned down: movement -> max at that time.
+  const snoozed = {};
+  if (!isObject(value.snoozed ?? {})) errors.push('snoozed : objet attendu');
+  else {
+    for (const [id, max] of Object.entries(value.snoozed ?? {})) {
+      if (!EXERCISE_IDS.includes(id) || !isInt(max) || max < 0) errors.push(`snoozed.${id} : entier positif ou nul attendu`);
+      snoozed[id] = max;
+    }
+  }
   let sessions = [];
   if (!Array.isArray(value.sessions)) {
     errors.push('sessions : liste attendue');
@@ -342,7 +427,7 @@ export function validateDocument(value) {
   }
 
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, doc: { app: APP_ID, schemaVersion: SCHEMA_VERSION, settings, soundOn, sessions, active } };
+  return { ok: true, doc: { app: APP_ID, schemaVersion: SCHEMA_VERSION, settings, soundOn, lastExportAt, snoozed, sessions, active } };
 }
 
 // Entry point for anything read from outside the running app (storage, import file):

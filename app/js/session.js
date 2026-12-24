@@ -2,6 +2,7 @@
 // Pure functions only: no storage, no DOM, no clock. Every function returns a new
 // document and leaves its input untouched; the caller writes the result to storage.
 
+import { startTarget } from './engine.js';
 import { EXERCISE_IDS, SESSION_TYPES, SET_KINDS, copySettings } from './schema.js';
 
 const isInt = (v) => Number.isInteger(v);
@@ -85,7 +86,7 @@ function advance(doc, now, sessions = doc.sessions) {
   return moveTo(doc, { cursor: doc.active.cursor + 1, sessions, now });
 }
 
-export function startSession(doc, { id, type, plannedSets, now }) {
+export function startSession(doc, { id, type, day = null, plannedSets, now }) {
   checkNow(now);
   if (doc.active !== null) throw new Error('Une séance est déjà en cours');
   if (typeof id !== 'string' || id === '') throw new Error('id : identifiant attendu');
@@ -110,6 +111,7 @@ export function startSession(doc, { id, type, plannedSets, now }) {
     startedAt: now.toISOString(),
     endedAt: null,
     type,
+    day,
     status: 'in_progress',
     sets: [],
     feeling: null,
@@ -166,7 +168,37 @@ export function completeSet(doc, { reps, failNote = null, now }) {
   };
   const updated = { ...session, sets: [...session.sets, set] };
   if (session.status === 'done') updated.endedAt = now.toISOString();
-  return advance(doc, now, replaceSession(doc, updated));
+  let { steps } = doc.active;
+  // The first max set of a new movement gives the target of its other sets of the day.
+  if (step.setKind === 'test' && session.type !== 'test') {
+    const targetReps = startTarget(reps, session.engineSnapshot.startFraction);
+    steps = steps.map((later, index) =>
+      index > doc.active.cursor && later.kind === 'set' && later.setKind === 'work' && later.exercise === step.exercise ? { ...later, targetReps } : later,
+    );
+  }
+  return moveTo(doc, { cursor: doc.active.cursor + 1, steps, sessions: replaceSession(doc, updated), now });
+}
+
+// Index of the set that « Annuler la dernière série » goes back to, or -1. Only a rest may stand
+// between it and the current step: past the results of a test there is no way back.
+function undoableIndex(doc) {
+  const { steps, cursor } = doc.active;
+  if (steps[cursor].kind !== 'set' && steps[cursor].kind !== 'rest') return -1;
+  let index = cursor - 1;
+  while (index >= 0 && steps[index].kind === 'rest') index -= 1;
+  return index >= 0 && steps[index].kind === 'set' ? index : -1;
+}
+
+export function canUndoSet(doc) {
+  return doc.active !== null && undoableIndex(doc) >= 0;
+}
+
+export function undoSet(doc, { now }) {
+  checkNow(now);
+  const session = activeSession(doc);
+  const index = undoableIndex(doc);
+  if (index < 0) throw new Error('undoSet : aucune série à annuler');
+  return moveTo(doc, { cursor: index, sessions: replaceSession(doc, { ...session, sets: session.sets.slice(0, -1) }), now });
 }
 
 export function skipRest(doc, { now }) {

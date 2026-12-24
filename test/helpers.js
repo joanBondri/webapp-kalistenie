@@ -20,6 +20,7 @@ export function makeSession(overrides = {}) {
     startedAt: '2026-12-20T10:00:00.000Z',
     endedAt: '2026-12-20T10:30:00.000Z',
     type: 'normal',
+    day: null,
     status: 'done',
     sets: [makeSet()],
     feeling: 7,

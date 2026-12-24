@@ -2,20 +2,21 @@
 // One root element is kept for the whole session; each step redraws inside it.
 // Every transition is written to storage before it is shown, so closing the app loses nothing.
 
-import { planSession, planVolumeBlock } from '../engine.js';
+import { nextDay, planSession, planVolumeBlock } from '../engine.js';
 import { WARMUP_STEPS, isTimed } from '../labels.js';
 import * as flow from '../session.js';
 import {
   nextSetLabel,
   prefillFor,
   restEvents,
+  sessionExercises,
   targetPreview,
   targetStates,
   volumePlanLines,
 } from '../session-view.js';
 import { createTicker, formatClock, isOver, remainingSeconds } from '../timer.js';
 import { button, confirmDialog, h, stepper } from '../ui.js';
-import { feelingGrid, recapCard, setBrief, setHeader, submitSet } from './session-parts.js';
+import { feelingGrid, recapCard, setBrief, setContext, setHeader, submitSet } from './session-parts.js';
 import { timedSetView } from './session-hold.js';
 
 // Taps on a view that was drawn less than this long ago are ignored: a double tap never
@@ -24,8 +25,10 @@ const TAP_GUARD_MS = 400;
 // Longer when the screen moved on by itself at the end of a rest: a tap aimed at « +30 s »
 // a moment earlier must not validate the set that took its place.
 const AUTO_GUARD_MS = 1200;
-// How long the end-of-rest colour stays on the set that follows.
-const REST_END_FLASH_MS = 3000;
+// The last seconds of a rest tint the screen: seen from a distance, it says to get back in place.
+const REST_SOON_SECONDS = 10;
+// A rest that ended longer ago than this, found when the app is reopened, no longer shows its colour.
+const REST_END_COLOR_MS = 3000;
 const ALERT_COLOR = '#ffd60a';
 const SAVE_ERROR = 'Impossible d’enregistrer sur ce téléphone. Réessaie.';
 
@@ -52,15 +55,16 @@ export function render(app, params = {}) {
       queueMicrotask(() => app.navigate('home'));
       return h('section', { class: 'screen' });
     }
+    const day = params.start === 'test' ? null : nextDay(app.doc.sessions);
     let plannedSets;
     try {
-      plannedSets = planSession(app.state(), app.doc.settings, params.start);
+      plannedSets = planSession(app.state(), app.doc.settings, params.start, day ?? undefined);
     } catch {
       return errorScreen(app, 'Séance impossible', 'Un mouvement n’a pas encore été testé. Commence par la séance 0.');
     }
     let next;
     try {
-      next = flow.startSession(app.doc, { id: newId(), type: params.start, plannedSets, now: new Date() });
+      next = flow.startSession(app.doc, { id: newId(), type: params.start, day, plannedSets, now: new Date() });
     } catch {
       return errorScreen(app, 'Séance impossible', 'La séance n’a pas pu démarrer.');
     }
@@ -79,7 +83,6 @@ function sessionScreen(app) {
   let guardMs = TAP_GUARD_MS;
   let shownKind = null;
   let ticker = null;
-  let flashTimer = null;
   let left = false;
   let local = { key: null };
 
@@ -97,8 +100,7 @@ function sessionScreen(app) {
   function stopTicker() {
     ticker?.stop();
     ticker = null;
-    clearTimeout(flashTimer);
-    flashTimer = null;
+    document.documentElement.classList.remove('session-soon');
   }
 
   // Full-screen colour signal, including the area under the status bar.
@@ -107,9 +109,19 @@ function sessionScreen(app) {
     if (themeMeta && themeColor !== null) themeMeta.setAttribute('content', on ? ALERT_COLOR : themeColor);
   }
 
+  // The end-of-rest colour stays until the screen is touched: with the sound off it is the only signal.
+  let restColor = false;
+  const clearRestColor = () => {
+    if (!restColor) return;
+    restColor = false;
+    setAlert(false);
+  };
+  document.addEventListener('pointerdown', clearRestColor, true);
+
   app.wakeLock.enable();
   app.onLeave(() => {
     left = true;
+    document.removeEventListener('pointerdown', clearRestColor, true);
     stopTicker();
     setAlert(false);
     app.sound.stop();
@@ -217,6 +229,7 @@ function sessionScreen(app) {
     if (left) return;
     stopTicker();
     setAlert(false);
+    restColor = false;
     const keyOf = (value) => (value ? `${value.session.id}:${value.index}` : 'broken');
     let current = readCurrent();
     let restEndedAt = null;
@@ -255,17 +268,11 @@ function sessionScreen(app) {
       // The long guard is for a set that replaced a rest under the user's eyes.
       guardMs = restEndedAt !== null && shownKind === 'rest' ? AUTO_GUARD_MS : TAP_GUARD_MS;
     }
+    const seenEnding = restEndedAt !== null && (shownKind === 'rest' || Date.now() - restEndedAt < REST_END_COLOR_MS);
     shownKind = current?.step.kind ?? null;
     window.scrollTo(0, scroll);
-    // The end-of-rest colour carries over to the set for a moment, unless the rest ended long ago.
-    const flashMs = restEndedAt === null ? 0 : restEndedAt + REST_END_FLASH_MS - Date.now();
-    if (view.alert || flashMs > 0) setAlert(true);
-    if (flashMs > 0 && !view.alert) {
-      flashTimer = setTimeout(() => {
-        flashTimer = null;
-        if (!left) setAlert(false);
-      }, flashMs);
-    }
+    restColor = seenEnding && !view.alert;
+    if (view.alert || restColor) setAlert(true);
     if (view.tick) ticker = createTicker(view.tick, { intervalMs: 250 });
   }
 
@@ -306,9 +313,10 @@ function setView(ctx) {
   const { step } = ctx.current;
   if (isTimed(step.exercise)) return timedSetView(ctx);
   const value = prefillFor(step, ctx.app.doc.active.steps, ctx.app.state());
-  const count = stepper({ value, min: 0, max: 999, label: 'Reps faites', suffix: 'reps' });
+  let untouched = true;
+  const count = stepper({ value, min: 0, max: 999, label: 'Reps faites', suffix: 'reps', onChange: () => (untouched = false) });
   let note = null;
-  if (step.setKind === 'test') {
+  if (step.setKind === 'test' && ctx.current.session.type === 'test') {
     note = h('input', { type: 'text', class: 'session-text', autocomplete: 'off', enterkeyhint: 'done', maxlength: '200' });
   }
   return {
@@ -317,9 +325,10 @@ function setView(ctx) {
       ...setBrief(ctx),
       count.element,
       note ? h('label', { class: 'session-field' }, h('span', {}, 'Où ça a lâché ? (optionnel)'), note) : null,
+      ...setContext(ctx),
       h('div', { class: 'spacer' }),
       ctx.errorLine,
-      h('div', { class: 'actions' }, button('Valider', () => submitSet(ctx, count.getValue(), note ? note.value : null), 'primary')),
+      h('div', { class: 'actions' }, button('Valider', () => submitSet(ctx, count.getValue(), note ? note.value : null, { untouched }), 'primary')),
     ].filter(Boolean),
   };
 }
@@ -348,9 +357,12 @@ function restView(ctx) {
   // Within reach here: a rest is when one notices that the signal has cut the music. Turned back
   // on, the redraw starts the track inside this tap.
   const soundToggle = button(soundOn ? 'Couper le son' : 'Remettre le son', () => act((doc) => ({ ...doc, soundOn: !soundOn })), 'link session-sound');
+  const undo = flow.canUndoSet(ctx.app.doc) ? button('Annuler la dernière série', () => act((doc, now) => flow.undoSet(doc, { now })), 'link session-sound') : null;
   const clock = h('p', { class: 'session-clock' });
   const update = (now) => {
-    clock.textContent = formatClock(remainingSeconds(endsAt, now));
+    const left = remainingSeconds(endsAt, now);
+    clock.textContent = formatClock(left);
+    document.documentElement.classList.toggle('session-soon', left > 0 && left <= REST_SOON_SECONDS);
   };
   update(Date.now());
 
@@ -360,7 +372,7 @@ function restView(ctx) {
     sound: { key: `rest:${endsAt}`, cues: restEvents(endsAt), title: 'Repos', subtitle: nextSetLabel(current.nextSet) },
     nodes: [
       topbar(current, ''),
-      h('div', { class: 'session-rest' }, h('p', { class: 'session-rest-word' }, 'Repos'), clock, next, soundToggle),
+      h('div', { class: 'session-rest' }, h('p', { class: 'session-rest-word' }, 'Repos'), clock, next, undo, soundToggle),
       h('div', { class: 'spacer' }),
       errorLine,
       h(
@@ -406,7 +418,7 @@ function feelingView(ctx) {
 
 function volumeView(ctx) {
   const { current, act, errorLine } = ctx;
-  const plannedSets = planVolumeBlock(current.session.sets, current.session.engineSnapshot);
+  const plannedSets = planVolumeBlock(current.session.sets);
   return {
     nodes: [
       h('h1', {}, 'Bloc volume (optionnel)'),
@@ -441,7 +453,7 @@ function summaryView(ctx) {
   });
 
   const { before, after } = targetStates(app.doc.sessions, app.doc.settings, app.state(), session);
-  const preview = targetPreview(before, after, session.engineSnapshot.exerciseOrder);
+  const preview = targetPreview(before, after, sessionExercises(session));
 
   return {
     nodes: [
@@ -451,7 +463,7 @@ function summaryView(ctx) {
       isTest ? null : h('p', { class: 'small-text muted' }, 'Optionnel.'),
       grid,
       h('label', { class: 'session-field' }, h('span', { class: 'session-field-title' }, 'Note (optionnelle)'), note),
-      h('h2', {}, 'Prochaine séance'),
+      h('h2', {}, 'Tes prochaines cibles'),
       h(
         'div',
         { class: 'card session-plan' },

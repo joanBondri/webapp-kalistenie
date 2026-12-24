@@ -6,6 +6,15 @@ html.session-alert body {
   background: #ffd60a;
 }
 
+html.session-soon,
+html.session-soon body {
+  background: #fff0a8;
+}
+
+.session-context {
+  font-size: 17px;
+}
+
 html.session-alert .session-sticky {
   background: #ffd60a;
 }

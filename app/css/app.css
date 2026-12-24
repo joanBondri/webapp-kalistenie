@@ -168,6 +168,7 @@ p {
   text-align: left;
   text-decoration: underline;
   text-underline-offset: 4px;
+  background: transparent;
   border: 0;
 }
 

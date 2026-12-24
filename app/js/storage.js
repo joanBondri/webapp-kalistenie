@@ -37,6 +37,12 @@ export function createStorage(backend = defaultBackend()) {
     const result = readDocument(parsed);
     if (!result.ok) return { ok: false, code: result.code, errors: result.errors, raw };
     if (result.migrated) {
+      try {
+        // A way back should the new version turn out wrong. Losing this copy is not worth stopping for.
+        backend.setItem(`${STORAGE_KEY}.v${parsed.schemaVersion}`, raw);
+      } catch {
+        // No room for it.
+      }
       const saved = save(result.doc);
       if (!saved.ok) return { ok: false, code: saved.code, errors: saved.errors, raw };
     }

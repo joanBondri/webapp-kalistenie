@@ -1,6 +1,7 @@
-import { needsTest } from '../engine.js';
-import { activeProgress, lastDoneSession, nextSessionRows, relativeDay, sessionShape } from '../home-view.js';
-import { SESSION_TYPE_LABELS } from '../labels.js';
+import { needsTest, nextDay, replaceInProgram, variantSuggestions, weeklyBalance } from '../engine.js';
+import { activeProgress, backupReminder, lastDoneSession, nextSessionRows, relativeDay, sessionShape } from '../home-view.js';
+import { ZONE_LABELS, exerciseName, formatAmount, sessionTitle } from '../labels.js';
+import { copySettings } from '../schema.js';
 import { abandonSession, getCurrent } from '../session.js';
 import { button, confirmDialog, formatShortDate, h } from '../ui.js';
 
@@ -60,7 +61,7 @@ function activeView(app, status) {
       { class: 'card home-active' },
       h('h2', {}, 'Séance en cours'),
       h('p', { class: 'home-active-progress' }, activeProgress(current)),
-      h('p', { class: 'muted small-text' }, `${SESSION_TYPE_LABELS[session.type]} · ${startedLabel(session.startedAt, new Date())}`),
+      h('p', { class: 'muted small-text' }, `${sessionTitle(session)} · ${startedLabel(session.startedAt, new Date())}`),
     ),
     status,
     h('div', { class: 'spacer' }),
@@ -90,11 +91,52 @@ function testFirstView(app) {
   ];
 }
 
+// Offers the harder variant of a movement that has become too easy. One at a time.
+function variantCard(app, state, status) {
+  const [suggestion] = variantSuggestions(state, app.doc.settings, app.doc.snoozed);
+  if (!suggestion) return null;
+  const { from, to, max } = suggestion;
+  const commit = (doc) => {
+    if (app.commit(doc).ok) app.navigate('home');
+    else status.textContent = 'Impossible d’enregistrer. Réessaie.';
+  };
+  const accept = () => {
+    const settings = copySettings(app.doc.settings);
+    commit({ ...app.doc, settings: { ...settings, program: replaceInProgram(settings.program, from, to) } });
+  };
+  const snooze = () => commit({ ...app.doc, snoozed: { ...app.doc.snoozed, [from]: max } });
+  return h(
+    'div',
+    { class: 'card home-variant' },
+    h('h2', {}, 'Prêt pour plus dur ?'),
+    h('p', {}, `${exerciseName(from)} : ton max est de ${formatAmount(from, max)}. Tu peux passer à « ${exerciseName(to)} ». Retour possible dans Réglages.`),
+    h('div', { class: 'home-row' }, button('Pas encore', snooze), button('Passer', accept, 'home-accept')),
+  );
+}
+
+function balanceCard(app) {
+  return h(
+    'div',
+    { class: 'home-balance' },
+    h('h2', {}, 'Tes 7 derniers jours'),
+    h('p', { class: 'muted small-text' }, 'Séries faites, sur celles prévues pour les séances A, B et C.'),
+    h(
+      'ul',
+      {},
+      weeklyBalance(app.doc.sessions, app.doc.settings, new Date()).map(({ zone, done, goal }) =>
+        h('li', {}, h('span', {}, ZONE_LABELS[zone]), h('progress', { max: Math.max(goal, 1), value: Math.min(done, goal), 'aria-hidden': 'true' }), h('strong', {}, `${done} / ${goal}`)),
+      ),
+    ),
+  );
+}
+
 // State C: the next session.
-function nextSessionView(app, state) {
+function nextSessionView(app, state, status) {
   const { settings } = app.doc;
   const last = lastDoneSession(app.doc.sessions);
-  const rows = nextSessionRows(state, settings);
+  const day = nextDay(app.doc.sessions);
+  const rows = nextSessionRows(state, settings, day);
+  const reminder = backupReminder(app.doc, new Date());
 
   const table = h(
     'table',
@@ -111,7 +153,7 @@ function nextSessionView(app, state) {
     h(
       'div',
       { class: 'card home-next' },
-      h('h2', {}, 'Prochaine séance'),
+      h('h2', {}, `Prochaine : séance ${day}`),
       h('p', { class: 'muted small-text' }, sessionShape(settings)),
       table,
       button('Pourquoi ces cibles ?', () => app.navigate('method'), 'link'),
@@ -124,7 +166,9 @@ function nextSessionView(app, state) {
           h('strong', {}, relativeDay(last.startedAt, new Date())),
         )
       : null,
-    h('div', { class: 'spacer' }),
+    reminder ? button(`${reminder}. Exporter`, () => app.navigate('settings'), 'link') : null,
+    status,
+    variantCard(app, state, status),
     h(
       'div',
       { class: 'actions' },
@@ -135,8 +179,10 @@ function nextSessionView(app, state) {
         button('Séance plancher', () => app.navigate('session', { start: 'floor' })),
         h('p', { class: 'muted small-text' }, '1 tour, environ 10\u00a0min'),
       ),
-      button('Démarrer la séance', () => app.navigate('session', { start: 'normal' }), 'primary'),
     ),
+    balanceCard(app),
+    h('div', { class: 'spacer' }),
+    h('div', { class: 'home-sticky' }, button(`Démarrer la séance ${day}`, () => app.navigate('session', { start: 'normal' }), 'primary')),
   ];
 }
 
@@ -147,7 +193,7 @@ export function render(app) {
     content = activeView(app, status);
   } else {
     const state = app.state();
-    content = needsTest(state) ? testFirstView(app) : nextSessionView(app, state);
+    content = needsTest(state) ? testFirstView(app) : nextSessionView(app, state, status);
   }
   return h(
     'section',

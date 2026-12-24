@@ -4,8 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { needsTest, planSession, planVolumeBlock, rebuildState } from '../app/js/engine.js';
-import { EXERCISE_IDS, createEmptyDocument, validateDocument } from '../app/js/schema.js';
+import { needsTest, nextDay, planSession, planVolumeBlock, rebuildState } from '../app/js/engine.js';
+import { DAYS, EXERCISE_IDS, createEmptyDocument, validateDocument } from '../app/js/schema.js';
 import * as flow from '../app/js/session.js';
 
 // Small seeded generator, so a failure can be replayed.
@@ -43,7 +43,7 @@ function randomSettings(random, base) {
     floorSets: random.int(1, 3),
     restSeconds: random.pick([0, 30, 90]),
     testRestSeconds: random.pick([0, 120, 300]),
-    exerciseOrder: random.shuffle(EXERCISE_IDS),
+    program: Object.fromEntries(DAYS.map((day) => [day, random.shuffle(EXERCISE_IDS).slice(0, random.int(1, 6))])),
     progression,
   };
 }
@@ -77,6 +77,10 @@ function act(doc, random, now) {
   if (current.canFinishEarly && random.chance(0.1)) return ['finishEarly', flow.finishEarly(doc, { now })];
   if (step.kind !== 'summary' && random.chance(0.04)) return ['abandon', flow.abandonSession(doc, { now })];
 
+  // A set of the day always knows its target by the time it comes up.
+  if (step.kind === 'set' && step.setKind === 'work') assert.ok(step.targetReps >= 1, 'work set without a target');
+  if (flow.canUndoSet(doc) && random.chance(0.05)) return ['undo', flow.undoSet(doc, { now })];
+
   switch (step.kind) {
     case 'warmup':
       return ['warmup', flow.completeWarmup(doc, { now })];
@@ -96,7 +100,7 @@ function act(doc, random, now) {
       return ['feeling', flow.setFeeling(doc, { feeling: random.int(1, 10), now })];
     case 'volume':
       return random.chance(0.5)
-        ? ['startVolume', flow.startVolume(doc, { plannedSets: planVolumeBlock(session.sets, session.engineSnapshot), now })]
+        ? ['startVolume', flow.startVolume(doc, { plannedSets: planVolumeBlock(session.sets), now })]
         : ['skipVolume', flow.skipVolume(doc, { now })];
     case 'summary':
       if (session.status === 'in_progress' && session.sets.length > 0 && random.chance(0.3)) {
@@ -146,10 +150,12 @@ test('random sessions always leave a valid, reloadable, replayable document', ()
       }
 
       const type = needsTest(state) || random.chance(0.15) ? 'test' : random.pick(['normal', 'normal', 'floor']);
+      const day = type === 'test' ? null : nextDay(doc.sessions);
       doc = flow.startSession(doc, {
         id: `s${nextId++}`,
         type,
-        plannedSets: planSession(state, doc.settings, type),
+        day,
+        plannedSets: planSession(state, doc.settings, type, day ?? undefined),
         now: tick(),
       });
       trail.push(`start ${type}`);
@@ -170,7 +176,7 @@ test('random sessions always leave a valid, reloadable, replayable document', ()
   // The walk is only worth something if it went everywhere.
   const expected = [
     'settings', 'delete', 'start test', 'start normal', 'start floor', 'warmup', 'set', 'skipRest', 'extendRest',
-    'feeling', 'correct', 'startVolume', 'skipVolume', 'finishEarly', 'finish', 'abandon',
+    'feeling', 'correct', 'startVolume', 'skipVolume', 'finishEarly', 'finish', 'abandon', 'undo',
   ];
   assert.deepEqual(expected.filter((label) => !seen.has(label)), []);
 });

@@ -52,8 +52,8 @@ const testSession = (maxes, overrides = {}) =>
     ...overrides,
   });
 
-test('nextSessionRows follows exerciseOrder with targets and current maxes in their unit', () => {
-  const settings = { ...createDefaultSettings(), exerciseOrder: ['lhang', 'pullup', 'dip', 'pushup', 'squat'] };
+test('nextSessionRows follows the session of the programme with targets and current maxes in their unit', () => {
+  const settings = { ...createDefaultSettings(), program: { ...createDefaultSettings().program, B: ['lhang', 'pullup', 'dip', 'pushup', 'squat', 'row'] } };
   const sessions = [
     testSession({ pullup: 8, dip: 10, pushup: 20, squat: 30, lhang: 20 }),
     makeSession({
@@ -62,7 +62,7 @@ test('nextSessionRows follows exerciseOrder with targets and current maxes in th
       sets: [makeSet({ exercise: 'pullup', kind: 'amrap', targetReps: null, reps: 11 })],
     }),
   ];
-  const rows = nextSessionRows(rebuildState(sessions, settings), settings);
+  const rows = nextSessionRows(rebuildState(sessions, settings), settings, 'B');
   assert.deepEqual(
     rows.map((row) => [row.exercise, row.name, row.target, row.max]),
     [
@@ -71,6 +71,7 @@ test('nextSessionRows follows exerciseOrder with targets and current maxes in th
       ['dip', 'Dips', '6 reps', '10 reps'],
       ['pushup', 'Pompes', '12 reps', '20 reps'],
       ['squat', 'Squats', '18 reps', '30 reps'],
+      ['row', 'Rowing barre basse', 'à fixer', '—'],
     ],
   );
 });

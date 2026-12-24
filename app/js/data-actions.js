@@ -21,6 +21,7 @@ export async function exportData(app) {
   try {
     const outcome = await saveTextFile(text, fileName);
     if (outcome === 'cancelled') return null;
+    if (app.doc) app.commit({ ...app.doc, lastExportAt: now.toISOString() });
     return {
       tone: 'ok',
       message: outcome === 'shared' ? `Sauvegarde ${fileName} transmise.` : `Sauvegarde ${fileName} téléchargée.`,

@@ -7,12 +7,12 @@ import {
   documentWithSettings,
   fractionToPercent,
   GENERAL_SECTIONS,
-  moveExercise,
+  programExercises,
   percentToFraction,
   progressionFields,
   shownValue,
   storedValue,
-  withOrder,
+  withSlot,
   withShownValue,
 } from '../app/js/settings-form.js';
 import { makeDocument, makeSession } from './helpers.js';
@@ -83,7 +83,7 @@ test('withShownValue changes that one value and never mutates its input', () => 
     const restored = withShownValue(next, f, shownValue(settings, f));
     assert.deepEqual(restored, settings, f.id);
     assert.notEqual(next.progression, settings.progression);
-    assert.notEqual(next.exerciseOrder, settings.exerciseOrder);
+    assert.notEqual(next.program.A, settings.program.A);
   }
 });
 
@@ -93,27 +93,19 @@ test('withShownValue stores the percent as a fraction', () => {
   assert.equal(storedValue(next, fieldById('startFraction')), 0.75);
 });
 
-test('moveExercise moves up and down and stops at both ends', () => {
-  const order = ['a', 'b', 'c', 'd', 'e'];
-  const frozen = Object.freeze([...order]);
-  assert.deepEqual(moveExercise(frozen, 2, -1), ['a', 'c', 'b', 'd', 'e']);
-  assert.deepEqual(moveExercise(frozen, 2, 1), ['a', 'b', 'd', 'c', 'e']);
-  assert.deepEqual(moveExercise(frozen, 0, -1), order);
-  assert.deepEqual(moveExercise(frozen, 4, 1), order);
-  assert.deepEqual(moveExercise(frozen, 0, 1), ['b', 'a', 'c', 'd', 'e']);
-  assert.deepEqual(moveExercise(frozen, 4, -1), ['a', 'b', 'c', 'e', 'd']);
-  assert.notEqual(moveExercise(frozen, 0, -1), frozen);
-  assert.deepEqual(frozen, order);
-});
-
-test('withOrder returns new settings and leaves the input alone', () => {
+test('withSlot replaces, swaps, adds and removes, and leaves the input alone', () => {
   const settings = createDefaultSettings();
   const before = structuredClone(settings);
-  const order = moveExercise(settings.exerciseOrder, 4, -1);
-  const next = withOrder(settings, order);
-  assert.deepEqual(next.exerciseOrder, ['pullup', 'dip', 'pushup', 'lhang', 'squat']);
+  assert.deepEqual(withSlot(settings, 'A', 1, 'pike').program.A, ['pullup', 'pike', 'row', 'squat', 'lhang']);
+  assert.deepEqual(withSlot(settings, 'A', 0, 'lhang').program.A, ['lhang', 'dip', 'row', 'squat', 'pullup'], 'already there: they swap');
+  assert.deepEqual(withSlot(settings, 'A', 5, 'bridge').program.A, ['pullup', 'dip', 'row', 'squat', 'lhang', 'bridge']);
+  assert.deepEqual(withSlot(settings, 'A', 5, 'dip').program.A, before.program.A, 'never twice');
+  assert.deepEqual(withSlot(settings, 'A', 0, null).program.A, ['dip', 'row', 'squat', 'lhang']);
+  const single = { ...settings, program: { ...settings.program, A: ['dip'] } };
+  assert.deepEqual(withSlot(single, 'A', 0, null).program.A, ['dip'], 'a session is never empty');
   assert.deepEqual(settings, before);
-  assert.deepEqual({ ...next, exerciseOrder: before.exerciseOrder }, before);
+  assert.deepEqual(withSlot(settings, 'A', 1, 'pike').program.B, before.program.B);
+  assert.equal(programExercises(settings).length, 9);
 });
 
 test('every reachable value of every field passes validateDocument', () => {
@@ -123,17 +115,6 @@ test('every reachable value of every field passes validateDocument', () => {
       const result = validateDocument({ ...doc, settings: withShownValue(doc.settings, f, shown) });
       assert.ok(result.ok, `${f.id} = ${shown}: ${result.ok ? '' : result.errors.join(', ')}`);
     }
-  }
-});
-
-test('every reachable order passes validateDocument', () => {
-  const doc = makeDocument();
-  let order = [...doc.settings.exerciseOrder];
-  // Walk through many orders by repeated moves.
-  for (let i = 0; i < 200; i += 1) {
-    order = moveExercise(order, (i * 7) % 5, i % 3 === 0 ? -1 : 1);
-    assert.ok(validateDocument({ ...doc, settings: withOrder(doc.settings, order) }).ok, order.join(','));
-    assert.deepEqual([...order].sort(), [...EXERCISE_IDS].sort());
   }
 });
 
