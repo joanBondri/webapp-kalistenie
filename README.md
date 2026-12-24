@@ -11,6 +11,7 @@ Trois séances au poids du corps, A, B et C, qui se suivent sans jour fixe. Sur 
 - **Séance 0** : un test guidé de cinq max (tractions, dips, pompes, squats, gainage à la barre), avec 5 minutes de repos entre deux tests. Les max donnent les cibles de départ.
 - **Nouveau mouvement** : il commence par une série max, qui fixe sa cible.
 - **Variantes** : quand un max atteint le seuil du mouvement, l'accueil propose la variante plus dure. Rien ne change sans accord.
+- **Prochaine séance** : l'accueil conseille une date, deux jours après la dernière séance. La date choisie peut partir vers Agenda (fichier `.ics` par le menu de partage) ou Google Agenda (lien prérempli). L'appli n'a pas accès à l'agenda : déplacer l'événement là-bas ne change rien ici.
 - **Équilibre** : l'accueil compte les séries des 7 derniers jours par zone du corps.
 - **Séance normale** : un circuit de plusieurs tours. Chaque mouvement se fait à sa cible, et le dernier tour est une série max.
 - **Séance plancher** : un seul tour à la cible, environ 10 minutes. Elle compte comme séance faite et ne change aucune cible.
@@ -92,6 +93,7 @@ Le fichier `calisthenie-AAAA-MM-JJ.json` contient toutes les séances et tous le
 | `app/js/device.js` | Écran allumé pendant la séance, lecture de la piste des signaux |
 | `app/js/audio-track.js` | Fabrication de la piste audio : silence et signaux, au format WAV |
 | `app/js/method-content.js` | Texte de la page « La méthode » et liste des études citées |
+| `app/js/calendar.js` | Date de la prochaine séance, événement d'agenda |
 | `app/js/backup.js` | Export et import du fichier de sauvegarde |
 | `app/js/labels.js` | Noms des mouvements et textes communs |
 | `app/js/ui.js` | Briques d'interface : boutons, compteur, confirmation |

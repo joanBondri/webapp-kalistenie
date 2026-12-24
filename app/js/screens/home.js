@@ -1,4 +1,6 @@
+import { buildIcs, dateInputValue, fromInputs, googleCalendarUrl, nextSessionDate, sessionEvent, timeInputValue } from '../calendar.js';
 import { needsTest, nextDay, replaceInProgram, variantSuggestions, weeklyBalance } from '../engine.js';
+import { saveTextFile } from '../files.js';
 import { activeProgress, backupReminder, lastDoneSession, nextSessionRows, relativeDay, sessionShape } from '../home-view.js';
 import { ZONE_LABELS, exerciseName, formatAmount, sessionTitle } from '../labels.js';
 import { copySettings } from '../schema.js';
@@ -114,6 +116,63 @@ function variantCard(app, state, status) {
   );
 }
 
+// Choosing the date of the next session, then handing it to a calendar.
+function planDialog(app, { day, rows, date }) {
+  const dayInput = h('input', { type: 'date', class: 'home-date', value: dateInputValue(date), min: dateInputValue(new Date()), 'aria-label': 'Jour' });
+  const timeInput = h('input', { type: 'time', class: 'home-date', value: timeInputValue(date), 'aria-label': 'Heure' });
+  const status = h('p', { class: 'status error', role: 'alert' });
+
+  // Stores the date and returns the event, or null after saying what is wrong.
+  const keep = () => {
+    const at = fromInputs(dayInput.value, timeInput.value);
+    if (!at) {
+      status.textContent = 'Choisis un jour et une heure.';
+      return null;
+    }
+    if (!app.commit({ ...app.doc, plan: { at: at.toISOString(), chosenAt: new Date().toISOString() } }).ok) {
+      status.textContent = 'Impossible d’enregistrer. Réessaie.';
+      return null;
+    }
+    return sessionEvent({ day, movements: rows.map((row) => `${row.name} : ${row.target}`), date: at });
+  };
+  const toPhone = async () => {
+    const event = keep();
+    if (!event) return;
+    try {
+      if ((await saveTextFile(buildIcs(event, new Date()), `seance-${day}.ics`, ['text/calendar'])) !== 'cancelled') dialog.close();
+    } catch {
+      status.textContent = 'Le téléphone a refusé. Essaie Google Agenda.';
+    }
+  };
+  const toGoogle = () => {
+    const event = keep();
+    if (!event) return;
+    window.open(googleCalendarUrl(event), '_blank', 'noopener');
+    dialog.close();
+  };
+  const dialog = h(
+    'dialog',
+    { class: 'confirm' },
+    h('h2', {}, `Séance ${day}`),
+    h('div', { class: 'home-dates' }, dayInput, timeInput),
+    status,
+    h(
+      'div',
+      { class: 'actions' },
+      button('Agenda iPhone', toPhone, 'primary'),
+      button('Google Agenda', toGoogle),
+      button('Garder la date ici seulement', () => keep() && dialog.close()),
+      button('Annuler', () => dialog.close(), 'link'),
+    ),
+  );
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    app.navigate('home');
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 function balanceCard(app) {
   return h(
     'div',
@@ -137,6 +196,8 @@ function nextSessionView(app, state, status) {
   const day = nextDay(app.doc.sessions);
   const rows = nextSessionRows(state, settings, day);
   const reminder = backupReminder(app.doc, new Date());
+  const { date, planned } = nextSessionDate(app.doc, last, new Date());
+  const when = planned ? `Prévue ${formatShortDate(date.toISOString())} à\u00a0${TIME_FORMAT.format(date)}` : `Conseillée ${formatShortDate(date.toISOString())}`;
 
   const table = h(
     'table',
@@ -154,6 +215,7 @@ function nextSessionView(app, state, status) {
       'div',
       { class: 'card home-next' },
       h('h2', {}, `Prochaine : séance ${day}`),
+      h('p', { class: 'home-when' }, when),
       h('p', { class: 'muted small-text' }, sessionShape(settings)),
       table,
       button('Pourquoi ces cibles ?', () => app.navigate('method'), 'link'),
@@ -166,6 +228,7 @@ function nextSessionView(app, state, status) {
           h('strong', {}, relativeDay(last.startedAt, new Date())),
         )
       : null,
+    button(planned ? 'Changer la date' : 'Choisir la date et l’ajouter à mon agenda', () => planDialog(app, { day, rows, date }), 'link'),
     reminder ? button(`${reminder}. Exporter`, () => app.navigate('settings'), 'link') : null,
     status,
     variantCard(app, state, status),

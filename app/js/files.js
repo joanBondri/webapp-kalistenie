@@ -3,8 +3,8 @@
 // Hands a text file to the user. On iPhone this opens the share sheet
 // ("Enregistrer dans Fichiers"); elsewhere it falls back to a plain download.
 // Resolves to 'shared', 'downloaded' or 'cancelled'.
-export async function saveTextFile(text, fileName) {
-  for (const type of ['application/json', 'text/plain']) {
+export async function saveTextFile(text, fileName, types = ['application/json', 'text/plain']) {
+  for (const type of types) {
     let file;
     try {
       file = new File([text], fileName, { type });
@@ -21,7 +21,7 @@ export async function saveTextFile(text, fileName) {
     }
   }
 
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([text], { type: types[0] }));
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;

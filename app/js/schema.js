@@ -82,6 +82,7 @@ export function createEmptyDocument() {
     settings: createDefaultSettings(),
     soundOn: true,
     lastExportAt: null,
+    plan: null,
     snoozed: {},
     sessions: [],
     active: null,
@@ -398,6 +399,12 @@ export function validateDocument(value) {
   if (typeof soundOn !== 'boolean') errors.push('soundOn : vrai ou faux attendu');
   const lastExportAt = value.lastExportAt ?? null;
   if (lastExportAt !== null && !isIsoDate(lastExportAt)) errors.push('lastExportAt : date ou vide attendu');
+  // The date chosen for the next session, and when it was chosen.
+  let plan = value.plan ?? null;
+  if (plan !== null) {
+    if (!isObject(plan) || !isIsoDate(plan.at) || !isIsoDate(plan.chosenAt)) errors.push('plan : deux dates ou vide attendu');
+    else plan = { at: plan.at, chosenAt: plan.chosenAt };
+  }
   // Variants turned down: movement -> max at that time.
   const snoozed = {};
   if (!isObject(value.snoozed ?? {})) errors.push('snoozed : objet attendu');
@@ -427,7 +434,7 @@ export function validateDocument(value) {
   }
 
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, doc: { app: APP_ID, schemaVersion: SCHEMA_VERSION, settings, soundOn, lastExportAt, snoozed, sessions, active } };
+  return { ok: true, doc: { app: APP_ID, schemaVersion: SCHEMA_VERSION, settings, soundOn, lastExportAt, plan, snoozed, sessions, active } };
 }
 
 // Entry point for anything read from outside the running app (storage, import file):

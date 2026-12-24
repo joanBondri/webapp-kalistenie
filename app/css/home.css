@@ -276,3 +276,26 @@
 .home-table tbody th {
   white-space: normal;
 }
+
+.home-when {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.home-dates {
+  display: grid;
+  gap: 10px;
+}
+
+.home-date {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 8px 10px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--fg);
+  background: var(--bg);
+  border: 3px solid var(--fg);
+  border-radius: var(--radius);
+}

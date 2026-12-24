@@ -15,8 +15,12 @@ test('the cache version matches the content of app/', () => {
   assert.equal(readServiceWorker().version, computeCacheVersion(), HINT);
 });
 
-// Links the user may tap to read a study. They are link targets: the app itself never loads them.
-const OUTBOUND_LINKS = { 'js/method-content.js': ['https://doi.org/'] };
+// Links the user may tap, to read a study or add a session to Google Calendar. They are link
+// targets: the app itself never loads them.
+const OUTBOUND_LINKS = {
+  'js/method-content.js': ['https://doi.org/'],
+  'js/calendar.js': ['https://calendar.google.com/'],
+};
 
 test('the app shell loads no external resource', () => {
   const external = /(?:https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}/i;
