@@ -128,3 +128,19 @@
 .method-sources a span {
   color: var(--muted);
 }
+
+.method-movements {
+  min-height: var(--tap);
+  align-content: center;
+  font-size: 22px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.method-card > h3 {
+  margin: 12px 0 4px;
+}
+
+.method-card[open] > .button {
+  margin-bottom: 8px;
+}

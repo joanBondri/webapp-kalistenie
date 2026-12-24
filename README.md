@@ -10,8 +10,9 @@ Trois séances au poids du corps, A, B et C, qui se suivent sans jour fixe. Sur 
 
 - **Séance 0** : un test guidé de cinq max (tractions, dips, pompes, squats, gainage à la barre), avec 5 minutes de repos entre deux tests. Les max donnent les cibles de départ.
 - **Nouveau mouvement** : il commence par une série max, qui fixe sa cible.
+- **Fiches des mouvements** : position, exécution, reps à ne pas compter. Elles s'ouvrent avec « ? » pendant une série, pendant le repos, depuis l'accueil et depuis « La méthode ».
 - **Variantes** : quand un max atteint le seuil du mouvement, l'accueil propose la variante plus dure. Rien ne change sans accord.
-- **Prochaine séance** : l'accueil conseille une date, deux jours après la dernière séance. La date choisie peut partir vers Agenda (fichier `.ics` par le menu de partage) ou Google Agenda (lien prérempli). L'appli n'a pas accès à l'agenda : déplacer l'événement là-bas ne change rien ici.
+- **Prochaine séance** : l'accueil conseille une date, deux jours après la dernière séance. La date choisie peut partir vers Google Agenda (lien prérempli) ou en fichier `.ics` par le menu de partage. Sur l'iPhone, ce menu ne propose pas Agenda (constaté le 24 décembre 2026). L'appli n'a pas accès à l'agenda : déplacer l'événement là-bas ne change rien ici.
 - **Équilibre** : l'accueil compte les séries des 7 derniers jours par zone du corps.
 - **Séance normale** : un circuit de plusieurs tours. Chaque mouvement se fait à sa cible, et le dernier tour est une série max.
 - **Séance plancher** : un seul tour à la cible, environ 10 minutes. Elle compte comme séance faite et ne change aucune cible.
@@ -95,6 +96,7 @@ Le fichier `calisthenie-AAAA-MM-JJ.json` contient toutes les séances et tous le
 | `app/js/method-content.js` | Texte de la page « La méthode » et liste des études citées |
 | `app/js/calendar.js` | Date de la prochaine séance, événement d'agenda |
 | `app/js/backup.js` | Export et import du fichier de sauvegarde |
+| `app/js/guide-content.js` | Fiches des mouvements |
 | `app/js/labels.js` | Noms des mouvements et textes communs |
 | `app/js/ui.js` | Briques d'interface : boutons, compteur, confirmation |
 | `app/js/screens/` | Un fichier par écran |
@@ -103,7 +105,7 @@ Le fichier `calisthenie-AAAA-MM-JJ.json` contient toutes les séances et tous le
 | `tools/` | Serveur local, version du cache, source de l'icône |
 | `test/` | Tests unitaires |
 
-Un mouvement ou une variante s'ajoute dans `EXERCISES` (`schema.js`), avec ses textes dans `labels.js`. Il faut aussi une migration qui lui donne une progression dans les réglages déjà enregistrés.
+Un mouvement ou une variante s'ajoute dans `EXERCISES` (`schema.js`), avec ses textes dans `labels.js` et sa fiche dans `guide-content.js`. Il faut aussi une migration qui lui donne une progression dans les réglages déjà enregistrés.
 
 Quand une migration a lieu, le texte d'avant est gardé dans le stockage du téléphone sous `calisthenie.data.v<version>`.
 

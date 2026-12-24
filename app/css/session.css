@@ -292,3 +292,10 @@ textarea.session-text {
 .session .status:empty {
   display: none;
 }
+
+.session-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

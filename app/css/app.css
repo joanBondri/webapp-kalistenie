@@ -320,3 +320,70 @@ dialog.confirm .actions {
   padding: 24px;
   font-weight: 700;
 }
+
+/* The guide of a movement: long text in a dialog that scrolls, its button always in reach. */
+dialog.guide {
+  max-height: min(88dvh, 820px);
+  padding-bottom: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+dialog.guide h2:focus {
+  outline: none;
+}
+
+dialog.guide h3 {
+  margin: 16px 0 6px;
+  font-size: 19px;
+}
+
+.guide-list {
+  margin: 0;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 17px;
+}
+
+.guide-list.yes {
+  list-style-type: "✓  ";
+}
+
+.guide-list.no {
+  list-style-type: "✗  ";
+}
+
+.guide-list.yes li::marker {
+  font-weight: 800;
+  color: var(--ok);
+}
+
+.guide-list.no li::marker {
+  font-weight: 800;
+  color: var(--danger);
+}
+
+.guide-cue {
+  margin-top: 16px;
+  padding: 10px 12px;
+  background: #fff0a8;
+  border-radius: var(--radius);
+}
+
+.guide-close {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0 16px;
+  background: var(--bg);
+}
+
+.button.guide-button {
+  flex: 0 0 var(--tap);
+  width: var(--tap);
+  padding: 0;
+  font-size: 26px;
+  font-weight: 800;
+  border-radius: 50%;
+}

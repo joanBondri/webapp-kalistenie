@@ -5,6 +5,7 @@ import { activeProgress, backupReminder, lastDoneSession, nextSessionRows, relat
 import { ZONE_LABELS, exerciseName, formatAmount, sessionTitle } from '../labels.js';
 import { copySettings } from '../schema.js';
 import { abandonSession, getCurrent } from '../session.js';
+import { openGuide } from './guide.js';
 import { button, confirmDialog, formatShortDate, h } from '../ui.js';
 
 const TIME_FORMAT = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -156,11 +157,12 @@ function planDialog(app, { day, rows, date }) {
     h('h2', {}, `Séance ${day}`),
     h('div', { class: 'home-dates' }, dayInput, timeInput),
     status,
+    h('p', { class: 'muted small-text' }, 'L’app ne peut pas écrire dans l’Agenda de l’iPhone. Avec ton compte Google ajouté aux réglages Calendrier de l’iPhone, l’événement y apparaît aussi.'),
     h(
       'div',
       { class: 'actions' },
-      button('Agenda iPhone', toPhone, 'primary'),
-      button('Google Agenda', toGoogle),
+      button('Google Agenda', toGoogle, 'primary'),
+      button('Partager le fichier (.ics)', toPhone),
       button('Garder la date ici seulement', () => keep() && dialog.close()),
       button('Annuler', () => dialog.close(), 'link'),
     ),
@@ -206,7 +208,7 @@ function nextSessionView(app, state, status) {
     h(
       'tbody',
       {},
-      rows.map((row) => h('tr', {}, h('th', { scope: 'row' }, row.name), h('td', {}, row.target), h('td', {}, row.max))),
+      rows.map((row) => h('tr', {}, h('th', { scope: 'row' }, h('button', { type: 'button', class: 'home-movement', 'aria-label': `Bien faire : ${row.name}`, onclick: () => openGuide(row.exercise) }, row.name)), h('td', {}, row.target), h('td', {}, row.max))),
     ),
   );
 
@@ -218,6 +220,7 @@ function nextSessionView(app, state, status) {
       h('p', { class: 'home-when' }, when),
       h('p', { class: 'muted small-text' }, sessionShape(settings)),
       table,
+      h('p', { class: 'muted small-text' }, 'Touche un mouvement pour voir comment bien le faire.'),
       button('Pourquoi ces cibles ?', () => app.navigate('method'), 'link'),
     ),
     last

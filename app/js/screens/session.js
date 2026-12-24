@@ -16,6 +16,7 @@ import {
 } from '../session-view.js';
 import { createTicker, formatClock, isOver, remainingSeconds } from '../timer.js';
 import { button, confirmDialog, h, stepper } from '../ui.js';
+import { closeGuide, openGuide } from './guide.js';
 import { feelingGrid, recapCard, setBrief, setContext, setHeader, submitSet } from './session-parts.js';
 import { timedSetView } from './session-hold.js';
 
@@ -121,6 +122,7 @@ function sessionScreen(app) {
   app.wakeLock.enable();
   app.onLeave(() => {
     left = true;
+    closeGuide();
     document.removeEventListener('pointerdown', clearRestColor, true);
     stopTicker();
     setAlert(false);
@@ -227,6 +229,8 @@ function sessionScreen(app) {
 
   function draw({ guard = true } = {}) {
     if (left) return;
+    // A guide opened during a rest must not hide that the rest is over.
+    closeGuide();
     stopTicker();
     setAlert(false);
     restColor = false;
@@ -357,6 +361,7 @@ function restView(ctx) {
   // Within reach here: a rest is when one notices that the signal has cut the music. Turned back
   // on, the redraw starts the track inside this tap.
   const soundToggle = button(soundOn ? 'Couper le son' : 'Remettre le son', () => act((doc) => ({ ...doc, soundOn: !soundOn })), 'link session-sound');
+  const guide = current.nextSet ? button('Bien faire ce mouvement', () => openGuide(current.nextSet.exercise), 'link session-sound') : null;
   const undo = flow.canUndoSet(ctx.app.doc) ? button('Annuler la dernière série', () => act((doc, now) => flow.undoSet(doc, { now })), 'link session-sound') : null;
   const clock = h('p', { class: 'session-clock' });
   const update = (now) => {
@@ -372,7 +377,7 @@ function restView(ctx) {
     sound: { key: `rest:${endsAt}`, cues: restEvents(endsAt), title: 'Repos', subtitle: nextSetLabel(current.nextSet) },
     nodes: [
       topbar(current, ''),
-      h('div', { class: 'session-rest' }, h('p', { class: 'session-rest-word' }, 'Repos'), clock, next, undo, soundToggle),
+      h('div', { class: 'session-rest' }, h('p', { class: 'session-rest-word' }, 'Repos'), clock, next, guide, undo, soundToggle),
       h('div', { class: 'spacer' }),
       errorLine,
       h(

@@ -3,6 +3,7 @@
 import { EXERCISE_LABELS, exerciseName, exerciseShortName, formatAmount, isTimed } from '../labels.js';
 import * as flow from '../session.js';
 import { amrapGoal, lastResult, nextSetLabel, positionLabel, recapGroups, recapLine } from '../session-view.js';
+import { guideButton } from './guide.js';
 import { button, confirmDialog, formatShortDate, h, stepper } from '../ui.js';
 
 // Records a set, after a confirmation when the value is 0 (a stray tap never records an untouched 0).
@@ -66,7 +67,7 @@ export function setContext(ctx) {
 export function setHeader(ctx) {
   const { current, topbar } = ctx;
   const { steps, cursor } = ctx.app.doc.active;
-  return [topbar(current, positionLabel(steps, cursor, current.session.type)), h('h1', { class: 'session-name' }, exerciseName(current.step.exercise))];
+  return [topbar(current, positionLabel(steps, cursor, current.session.type)), h('div', { class: 'session-title' }, h('h1', { class: 'session-name' }, exerciseName(current.step.exercise)), guideButton(current.step.exercise))];
 }
 
 function valueText(exercise, entry, withUnit) {

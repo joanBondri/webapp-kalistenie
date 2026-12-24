@@ -2,6 +2,9 @@
 // Static text from method-content.js, plus the user's current value where a choice is a setting.
 
 import { LEVELS, METHOD_INTRO, METHOD_LEVERS, METHOD_LIMITS, METHOD_SECTIONS, SOURCES, sourceUrl } from '../method-content.js';
+import { exerciseName, ZONE_LABELS } from '../labels.js';
+import { EXERCISE_IDS, EXERCISES, ZONES } from '../schema.js';
+import { openGuide } from './guide.js';
 import { button, h } from '../ui.js';
 
 function levelTag(level) {
@@ -59,6 +62,15 @@ export function render(app, params = {}) {
       'ul',
       { class: 'method-legend' },
       Object.keys(LEVELS).map((level) => h('li', {}, levelTag(level), h('span', {}, LEVELS[level].meaning))),
+    ),
+    h(
+      'details',
+      { class: 'card method-card' },
+      h('summary', { class: 'method-movements' }, 'Bien faire chaque mouvement'),
+      ZONES.map((zone) => [
+        h('h3', {}, ZONE_LABELS[zone]),
+        ...EXERCISE_IDS.filter((id) => EXERCISES[id].zone === zone).map((id) => button(exerciseName(id), () => openGuide(id))),
+      ]).flat(),
     ),
     METHOD_SECTIONS.map((entry) => section(entry, app.doc.settings)),
     h(

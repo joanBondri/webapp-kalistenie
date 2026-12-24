@@ -299,3 +299,25 @@
   border: 3px solid var(--fg);
   border-radius: var(--radius);
 }
+
+/* Each name opens its guide. The padding of the row goes to the button, to widen the target. */
+.home-table tbody th {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.home-movement {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
